@@ -23,7 +23,6 @@ import { threadTarget } from "../threads/thread-send.js";
 import {
   AgentSecretInputSchema,
   AgentSecretSchema,
-  BOT_NAME_MAX_LENGTH,
   BotSchema,
   BotSectionName,
   BotSectionSchema,
@@ -58,6 +57,7 @@ import {
   CreateBotFromTemplateOutput,
 } from "./bot-template.js";
 import { credentialProvidersContract } from "./external-credentials.js";
+import { LinkHermesInput } from "./linked-agent.js";
 import {
   CreateScratchpadItemInput,
   ScratchpadItemSchema,
@@ -74,16 +74,7 @@ export const botsRpc = {
     get: oc.input(botId).output(BotSchema),
     create: oc.input(CreateBotInput).output(BotSchema),
     linkedHermesOrigins: oc.output(z.array(z.string())),
-    linkHermes: oc
-      .input(
-        z.object({
-          name: z.string().trim().min(1).max(BOT_NAME_MAX_LENGTH),
-          origin: z.url().max(2048),
-          key: z.string().trim().min(1).max(4096),
-          requestId: z.uuid(),
-        }),
-      )
-      .output(BotSchema),
+    linkHermes: oc.input(LinkHermesInput).output(BotSchema),
     revokeHermesLink: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     importPreview: oc.input(AgentImportPreviewInput).output(AgentImportPlanSchema),
     importCreate: oc.input(AgentImportCreateInput).output(BotSchema),

@@ -135,6 +135,26 @@ The production Hermes relay uses an unexposed Docker HTTPS endpoint and a
 host-local Unix socket managed by a restartable service. Its authenticated
 capability probe passed. Codex is selected on linked Rakazo runs at the
 relay. The Hermes profile remains the owner of its behavior and sessions.
-The production account still needs its private linked conversation created
-and verified. The complete reply test ran on staging with the live
-profile.
+The production owner opened the private linked conversation in the
+installed Mac client. Two messages received live Codex replies. The
+second reply recalled the first, and the database recorded one remote
+session and two remote runs for the same owner-private chat.
+
+### Link an existing Hermes profile as a server operator
+
+The self-hosted admin command links an existing workspace member to an
+allowlisted Hermes origin through the same implementation as the app
+dialog. It verifies membership before accepting the key, writes the link
+with the member's tenant permissions, and reads the key from standard
+input. The key never appears in command arguments or command output.
+Generate a UUID for the request and reuse it if you retry the same link.
+
+```sh
+docker compose exec -T api node dist/cli/admin.js bot link-hermes \
+  person@example.test SPACE_ID "Research agent" https://hermes.example.test \
+  11a5a2da-e2fa-4f0f-9c70-b6c9dda49b9a < /secure/path/gateway-key
+```
+
+The staging operator command refused a Space without membership. It
+created one link for a valid member and returned the same bot ID when the
+same request was repeated.

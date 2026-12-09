@@ -18,6 +18,20 @@ describe("parseAdminArgs", () => {
     expect(parseAdminArgs([...args, "--confirm", "--json"])).toMatchObject({ json: true });
   });
 
+  it("accepts a Hermes link target and refuses a gateway key in the arguments", () => {
+    const args = [
+      "bot",
+      "link-hermes",
+      "person@example.test",
+      "space_1",
+      "Research agent",
+      "https://hermes.example.test",
+      "11a5a2da-e2fa-4f0f-9c70-b6c9dda49b9a",
+    ];
+    expect(parseAdminArgs(args)).toMatchObject({ json: false });
+    expect(parseAdminArgs([...args, "example-gateway-key"])).toBeNull();
+  });
+
   it("reads the billing analytics backfill with and without a dry run", () => {
     expect(parseAdminArgs(["billing", "analytics-backfill"])).toMatchObject({ json: false });
     expect(parseAdminArgs(["billing", "analytics-backfill", "--dry-run"])).toMatchObject({

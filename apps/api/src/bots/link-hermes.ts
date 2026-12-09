@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { configuredHermesOrigins, hermesTransport } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
+import type { Actor, LinkHermesInput } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import type { createRepos } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
@@ -10,7 +10,7 @@ export async function linkHermes(
   deps: Pick<RouterDeps, "prisma" | "secrets">,
   repos: ReturnType<typeof createRepos>,
   actor: Actor,
-  input: { name: string; origin: string; key: string; requestId: string },
+  input: LinkHermesInput,
   signal = new AbortController().signal,
 ) {
   const origin = input.origin.replace(/\/$/, "");

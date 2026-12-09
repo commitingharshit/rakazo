@@ -4,6 +4,7 @@ import { accountDeleteCommand } from "./account-delete.js";
 import type { AdminCommand, AdminContext, AdminResult } from "./admin-command.js";
 import { billingAnalyticsBackfillCommand } from "./billing-analytics-backfill.js";
 import { billingCancelCommand, billingRefundCommand } from "./billing-commands.js";
+import { botLinkHermesCommand } from "./bot-link-hermes.js";
 import { botWebhookKeyCommand } from "./bot-webhook-key.js";
 import { computerDeleteCommand } from "./computer-delete.js";
 import {
@@ -24,6 +25,7 @@ export const ADMIN_COMMANDS: readonly AdminCommand[] = [
   billingAnalyticsBackfillCommand,
   billingCancelCommand,
   billingRefundCommand,
+  botLinkHermesCommand,
   botWebhookKeyCommand,
   computerDeleteCommand,
   messagingEnableCommand,
