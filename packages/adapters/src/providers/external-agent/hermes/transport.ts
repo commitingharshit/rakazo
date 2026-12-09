@@ -87,7 +87,10 @@ export function hermesTransport({
             run_submission: z.literal(true),
             run_status: z.literal(true),
             run_stop: z.literal(true),
-            runs_idempotency: z.literal(true),
+            runs_idempotency: z.union([
+              z.literal(true),
+              z.object({ supported: z.literal(true), durable: z.literal(true) }),
+            ]),
           }),
         }),
       );
