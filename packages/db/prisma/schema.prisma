@@ -1336,6 +1336,7 @@ model SpaceVoicePreference {
 }
 
 model Bot {
+  externalAgentLink ExternalAgentLink?
   organizationLoginGrants OrganizationLoginGrant[]
   meetingSessions MeetingSession[]
   screenGeneration Int @default(0)
@@ -1496,6 +1497,7 @@ model ChatGroupMember {
 }
 
 model Thread {
+  externalAgentSession ExternalAgentSession?
   id                          String     @id @default(cuid())
   spaceId                     String
   space                       Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -1674,6 +1676,7 @@ model TaskCallback {
 }
 
 model Run {
+  externalAgentTurn ExternalAgentTurn?
   id                   String            @id @default(cuid())
   spaceId              String
   space                Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -2998,6 +3001,7 @@ model SpaceMemoryConfig {
 }
 
 model Secret {
+  externalAgentLinks ExternalAgentLink[]
   id                String             @id @default(cuid())
   /// Null only for an organization's secret.
   userId            String?
@@ -4016,4 +4020,49 @@ model MeetingCalendarBooking {
   @@id([connectionId, eventId])
   @@index([sessionId])
   @@map("meeting_calendar_bookings")
+}
+
+
+/// A native bot row is the chat identity. This binding delegates execution to an existing agent.
+model ExternalAgentLink {
+  botId         String                 @id
+  bot           Bot                    @relation(fields: [botId], references: [id], onDelete: Cascade)
+  provider      String
+  origin        String
+  secretId      String?
+  secret        Secret?                @relation(fields: [secretId], references: [id], onDelete: SetNull)
+  /// Revocation keeps the binding so a linked bot never falls back to native execution.
+  revokedAt     DateTime?
+  createdAt     DateTime               @default(now())
+  sessions      ExternalAgentSession[]
+
+  @@index([secretId])
+  @@map("external_agent_links")
+}
+
+/// The app allocates the remote session ID before gateway I/O and never imports another
+/// channel's session implicitly.
+model ExternalAgentSession {
+  threadId        String              @id
+  thread          Thread              @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  linkBotId       String
+  link            ExternalAgentLink   @relation(fields: [linkBotId], references: [botId], onDelete: Cascade)
+  remoteSessionId String
+  createdAt       DateTime            @default(now())
+  turns           ExternalAgentTurn[]
+
+  @@unique([linkBotId, remoteSessionId])
+  @@map("external_agent_sessions")
+}
+
+/// A turn uses its local run ID as the stable operation key at the gateway.
+model ExternalAgentTurn {
+  runId       String               @id
+  run         Run                  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  threadId    String
+  session     ExternalAgentSession @relation(fields: [threadId], references: [threadId], onDelete: Cascade)
+  remoteRunId String?
+
+  @@unique([threadId, remoteRunId])
+  @@map("external_agent_turns")
 }
