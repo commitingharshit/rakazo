@@ -23,6 +23,7 @@ import {
   releaseRunHold,
 } from "../lifecycle/run-attempt.js";
 import { retryRunSetup, runEndedForThisWorker } from "../lifecycle/run-lifecycle.js";
+import { runExternalAgent } from "../turn/run-external-agent.js";
 import { resolveConnectedRunModel, resolveRunModel } from "../turn/run-model.js";
 import { runModelTurn } from "../turn/run-model-turn.js";
 import type { ExecutorDeps } from "./executor-deps.js";
@@ -101,6 +102,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         onRunStarted?.();
         hold.dispatchHandedOff = Boolean(onRunStarted);
         if (hold.setupFailure) throw hold.setupFailure.error;
+        if (await runExternalAgent(hold)) return;
         const turn = await assembleRunTurn(services, hold);
         if (!turn) return;
         await runModelTurn(services, hold, turn);

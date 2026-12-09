@@ -41,7 +41,16 @@ export async function sendAsUser(
   // A bot with its own runnable model needs no main model, and stopping work needs none.
   const replied =
     target.kind === "group" ? await replyParentBotId(deps.prisma, target, input) : undefined;
+  const isLinked =
+    target.kind === "bot" &&
+    Boolean(
+      await deps.prisma.externalAgentLink.findUnique({
+        where: { botId: target.botId },
+        select: { botId: true },
+      }),
+    );
   const noModel =
+    !isLinked &&
     setup.needsModel &&
     !(await botsRunOwnModels(deps, actor, sendTargetBotIds(target, input, replied)));
   if (noModel && !isStopMessage(input)) {

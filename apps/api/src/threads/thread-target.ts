@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import type {
   JobPublisher,
@@ -683,6 +684,38 @@ export async function sendThreadMessage(
         );
         // Match message counter locking before inspecting runs, without changing counters on rejection.
         await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
+        const externalLink = await tx.externalAgentLink.findUnique({
+          where: { botId: target.botId },
+          include: { bot: { select: { userId: true } } },
+        });
+        if (externalLink) {
+          if (
+            externalLink.bot.userId !== actor.userId ||
+            target.bot.thread?.id !== target.threadId
+          ) {
+            throw new ORPCError("FORBIDDEN", {
+              message: "Only the linked agent's owner can send to it.",
+            });
+          }
+          if (externalLink.revokedAt || !externalLink.secretId) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: "Reconnect this external agent before sending.",
+            });
+          }
+          if (
+            !text?.trim() ||
+            attachmentBlocks.length ||
+            input.mentions?.length ||
+            input.replyToMessageId ||
+            input.replyQuote ||
+            input.replyQuotes?.length ||
+            startRoutines
+          ) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: "Linked agents currently accept plain text messages.",
+            });
+          }
+        }
         routineRuns = (await startRoutines?.(tx)) ?? [];
         const activeRuns = await tx.run.findMany({
           where: {
@@ -733,7 +766,12 @@ export async function sendThreadMessage(
           !routineRuns.length &&
           !input.replyQuotes &&
           isStopMessage(input);
-        if (input.noModel && !stopping) {
+        if (externalLink && activeRuns.length && !stopping) {
+          throw new ORPCError("CONFLICT", {
+            message: "The linked agent is still replying. Wait or stop the current reply.",
+          });
+        }
+        if (input.noModel && !externalLink && !stopping) {
           throw new ORPCError("BAD_REQUEST", { message: MODEL_REQUIRED_SEND_ERROR });
         }
         const answered: typeof activeRuns = [];
@@ -875,6 +913,18 @@ export async function sendThreadMessage(
             sourceMessageId: message.id,
           },
         });
+        if (externalLink) {
+          await tx.externalAgentSession.upsert({
+            where: { threadId: target.threadId },
+            create: {
+              threadId: target.threadId,
+              linkBotId: target.botId,
+              remoteSessionId: `rakazo_${randomUUID()}`,
+            },
+            update: {},
+          });
+          await tx.externalAgentTurn.create({ data: { runId: run.id, threadId: target.threadId } });
+        }
         await tx.message.update({ where: { id: message.id }, data: { runId: run.id } });
         await cancelSupersededQueuedRuns(tx, {
           threadId: target.threadId,
