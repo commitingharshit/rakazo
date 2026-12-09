@@ -101,3 +101,16 @@ selecting Hermes's Codex provider and the profile's configured model.
 Two replies were read back from the same Rakazo conversation and client
 nonce replays reused their original run IDs. Production settings were
 not changed by this test.
+
+The production restore rehearsal restored a live PostgreSQL dump into a
+disposable database on an internal Docker network. It retained all 414
+previously applied migrations and accepted the staged migration chain,
+including the three linked-agent tables. A separate read-only application
+volume archive restored into a disposable volume and matched its archive.
+Both backup streams passed checksum verification.
+
+The live dump and volume archive were captured independently for restore
+testing. Take a fresh coordinated snapshot with application writers
+quiesced before cutover. Keep the original image and Compose configuration
+available and verify whether a rollback can use the migrated schema or
+requires restoring the coordinated snapshot before admitting new writes.
