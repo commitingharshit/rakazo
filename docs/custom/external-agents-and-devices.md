@@ -1,0 +1,44 @@
+# External agent chats and managed computers
+
+## Chat ownership
+
+Rakazo is the shared client and conversation entry point. A native Rakazo agent keeps the current execution path, settings, history, and computer defaults. Linking an existing agent creates a Rakazo reference to its runtime and profile. The external runtime owns its system prompt, tools, models, memory, routines, and upstream session history. Import remains a separate workflow for creating a native copy.
+
+For Hermes, send user turns to the running profile API. Bind each linked Rakazo conversation to one Hermes API session, created on demand. The same Rakazo conversation maps to the same session from web, Electron, and mobile. Additional clients never need the Hermes endpoint or credential. Telegram continues through its existing Hermes session. Opening or mirroring Telegram transcripts is a separate, explicit feature that requires verified session ownership, account consent, and conflict handling.
+
+## Discovery and reuse
+
+| Area | Existing implementation | Extension |
+| --- | --- | --- |
+| Native chat | `apps/api/src/threads/thread-send.ts`, shared thread contracts, DB message events, existing native executor | Record user intent once and route linked turns after the same author and Space checks. |
+| External work | `packages/adapters/src/cloud-agents/cloud-agent-service.ts` has durable external operation IDs, ownership checks, and event persistence | Reuse its transaction, recovery, and provider conventions. Linked chat uses normal reply messages instead of a delegated task card. |
+| Hermes | Installed profile API advertises session creation, messages, run events, stop, and idempotency. Authenticated read-only capability discovery returned HTTP 200. | First provider uses session resources and asynchronous runs. Probe supported capabilities at connect time. |
+| Devices | `apps/api/src/auth/user-devices.ts` and `packages/adapters/src/computers/host/user-device-gateway.ts` cover paired clients and desktop transport | Extend identity and heartbeat where applicable. Add an explicit managed-device registration and execution grant. |
+| Computer viewer | `apps/api/src/computers/screen-proxy.ts`, `apps/web/server/screen-proxy.ts`, takeover and checkpoint paths | Reuse the server-hosted Docker viewer and handoff. Add a visible execution target, session selection, and physical-provider authorization. |
+| Tailscale VNC | Linux GTK4 app. Python backend reads Tailscale state, watches local notifications, distinguishes peer presence from RFB readiness, and launches TigerVNC. | Reuse discovery and readiness in a narrow authenticated provider. The reviewed backend launches a native viewer and has no reusable browser stream, scoped command API, or device-level grants. |
+| Browser identity | Existing computer browser and checkpoint lifecycle | Add profile metadata and exclusive writer leases around existing storage after persistence is verified. |
+
+The pilot already serves Rakazo privately over Tailscale and presents an HP-hosted Docker bot screen to its Mac client. The current viewer is available from a bot's Computer panel. Managed physical inventory, explicit target routing, and browser profile selection remain product gaps. A tailnet listing alone confers zero execution permissions.
+
+## Implementation order
+
+1. **Linked chat transport.** Add a provider-neutral external connection owned by a user within a Space, a bot/profile binding, a conversation/session binding, and a turn/run binding. Reuse encrypted secret storage. A linked chat only accepts text initially. Preserve native chat, separate new-agent and link-existing flows, and show provider failures in the existing chat. Expose cancellation only when the provider advertises it.
+2. **Reliable Hermes turns.** Use server-generated IDs for upstream sessions and operations. Persist the message and intent together using Rakazo's message transaction. Submit immediately, with its job infrastructure as the durable recovery path. Use the same idempotency key and exact payload on reconciliation. Serialize submissions per remote session, capture remote run IDs, map status/events onto the existing stream, and insert one reply even if the worker recovers or multiple clients reconnect. Cancel by the owned upstream run ID. Fail closed on unsupported capabilities or a revoked binding. Never automatically run a remote turn through the native executor after a failure.
+3. **Clients and ownership.** Share contracts across web/Electron and mobile. Ship native and linked conversation access on each surface, with settings for endpoint verification and ownership. Clearly label Hermes-owned settings and keep the existing SOUL.md editor for native bots. Check user/Space/profile scope at link, open, send, stop, replay, and unlink. Existing bots and their data require no rewrite.
+4. **Device inventory and routing.** Show the deployment's Linux host, virtual environments, paired clients, and separately approved physical devices. Add provider discovery with readiness and stable IDs. Default graphical work to the primary host's isolated desktop. For explicit physical requests resolve the user-selected device before any action, check the capability grant and lease at execution, and report unavailability without switching hosts.
+5. **Computer workbench.** Show the real session in chat using existing viewer and takeover primitives. Add the device, environment, browser identity, control owner, and ready/offline state. Only offer terminal, files, or browser tabs for implemented and authorized capabilities. Physical screen control requires a revocable, exclusive input lease, and container reset/delete must be unavailable for physical devices.
+6. **Browser profiles and rollout.** Identify current profile ownership and physical storage before adding metadata. Reuse existing storage, make sharing explicit, and fence concurrent browser writers. Test restart persistence, permission revocation, and rollback. Default settings stay usable on all existing providers.
+
+## Staging and verification
+
+Keep production services and Telegram in place. Stage with distinct ports, project names, volumes, and secrets. The authenticated gateway connection stays private. Bind each connector to an operator-approved destination and profile, block redirects to other origins, and keep credentials out of clients, prompts, logs, and run output. Require an explicit permission before exposing a physical device capability.
+
+Use a fake Hermes API to test scope isolation, unsupported responses, reconnection, expired grants, duplicate submission, worker restart, and cancellation. Against real Hermes, prove two turns use one profile/session, a replay returns the same run, and an independent Telegram turn remains independently available. Then test both native and linked routes through the Rakazo UI on Mac and another client. Verify that response history and cancel semantics survive a refresh.
+
+Test the physical-device slice with only explicitly registered devices and keep observation separate from input grants. Verify desktop take/release control, offline errors, session expiry, profile persistence across restart, and denied cross-Space actions. Avoid upgrading the existing deployment before a consistent database and volume backup, a restore test, and a reviewed migration. Roll back by disabling the new feature and reverting the staged image version. Use additive schema changes to keep older images compatible.
+
+## First implementation and evidence
+
+The Hermes transport now implements authenticated session creation, idempotent turn submission, and status reads. It rejects URL credentials and redirects. Its fake-HTTP smoke assertions passed. On the installed Hermes profile, a fresh verification session completed two real turns, the second recalled the first reply, and replaying each operation key returned its original run ID. These runs exercised the gateway directly. They did not exercise the Rakazo composer, external agent authorization, streaming, cancellation, or failover.
+
+The server-side VNC discovery and setup tests passed (28 tests). The full suite could not exercise the graphical lifecycle over the headless SSH session. Physical takeover and browser-profile migration remain unverified. The Rakazo chat binding, discovery UI, and isolated staging deployment are pending. No production services were changed.
