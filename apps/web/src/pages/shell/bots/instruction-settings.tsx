@@ -71,7 +71,7 @@ export function InstructionSettings({ bot }: { bot: ListedBot }) {
           htmlFor={`${id}-instructions`}
           className="text-label font-medium text-muted-foreground"
         >
-          <Trans>Instructions</Trans>
+          <Trans>SOUL.md</Trans>
         </label>
         {history?.length ? (
           <Popover>

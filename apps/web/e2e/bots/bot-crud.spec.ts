@@ -266,7 +266,7 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
   await captureScreenshot(page, testInfo, "29-reloaded-bot-profile");
 
   // Long instructions scroll inside their box instead of stretching the narrow panel.
-  const instructionsInput = settings.getByRole("textbox", { name: "Instructions", exact: true });
+  const instructionsInput = settings.getByRole("textbox", { name: "SOUL.md", exact: true });
   await instructionsInput.fill(
     Array.from(
       { length: 80 },

@@ -759,7 +759,7 @@ function BotSettings() {
                   paddingEnd: 16,
                 }}
               >
-                <SettingsLabel>{t`Instructions`}</SettingsLabel>
+                <SettingsLabel>{t`SOUL.md`}</SettingsLabel>
                 {bot?.instructionHistory?.length && instructions === bot.instructions ? (
                   <View style={{ width: 44 }}>
                     <MenuPickerMenu
@@ -814,7 +814,7 @@ function BotSettings() {
                 ) : null}
               </View>
               <GrowingTextInput
-                label={t`Instructions`}
+                label={t`SOUL.md`}
                 maxLength={BOT_INSTRUCTIONS_MAX_LENGTH}
                 value={instructions}
                 editable={!pending}

@@ -560,9 +560,7 @@ describe("bot settings device voice menu", () => {
         confirm();
         confirm();
       });
-      const input = container.querySelector<HTMLTextAreaElement>(
-        'textarea[aria-label="Instructions"]',
-      )!;
+      const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="SOUL.md"]')!;
       expect(input.disabled).toBe(true);
       const save = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
         (button) => button.textContent === "Saving…",
@@ -782,7 +780,7 @@ describe("bot settings device voice menu", () => {
     mocks.instructions = "First line\nSecond line\nThird line\nFourth line\nFifth line";
     mocks.description = mocks.instructions;
     await render();
-    for (const label of ["Instructions", "How other bots see it"]) {
+    for (const label of ["SOUL.md", "How other bots see it"]) {
       const input = container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
       const style = Object.assign({}, ...JSON.parse(input.dataset.style!).flat(Infinity));
       expect(style).toMatchObject({ position: "absolute", top: 0, bottom: 0, lineHeight: 22 });
@@ -831,9 +829,9 @@ describe("bot settings device voice menu", () => {
     const headings = [...container.querySelectorAll<HTMLElement>('[role="header"]')];
     expect(headings.map((heading) => heading.textContent)).toEqual(["Notifications"]);
     expect(trigger.querySelector('[data-ios="chevron.right"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Instructions"]')).toBeNull();
+    expect(container.querySelector('[aria-label="SOUL.md"]')).toBeNull();
     await expand();
-    expect(container.querySelector('[aria-label="Instructions"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="SOUL.md"]')).not.toBeNull();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(trigger.querySelector('[data-ios="chevron.down"]')).not.toBeNull();
     expect(JSON.parse((trigger.nextElementSibling as HTMLElement).dataset.style!)).toMatchObject({
