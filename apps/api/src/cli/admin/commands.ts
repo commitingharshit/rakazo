@@ -17,6 +17,7 @@ import {
 import { modelCreditRequeueCommand } from "./model-credit-requeue.js";
 import { signupSurveyAnalyticsBackfillCommand } from "./signup-survey-analytics-backfill.js";
 import { spacePauseCommand, spaceResumeCommand, spaceStatusCommand } from "./space-pause.js";
+import { tailscaleStatusCommand } from "./tailscale-status.js";
 import { webhooksCheckCommand, webhooksUnpublishCommand } from "./webhooks-commands.js";
 
 export const ADMIN_COMMANDS: readonly AdminCommand[] = [
@@ -38,6 +39,7 @@ export const ADMIN_COMMANDS: readonly AdminCommand[] = [
   spacePauseCommand,
   spaceResumeCommand,
   spaceStatusCommand,
+  tailscaleStatusCommand,
   webhooksCheckCommand,
   webhooksUnpublishCommand,
 ];

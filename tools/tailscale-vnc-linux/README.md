@@ -33,3 +33,11 @@ Keep the socket directory out of the web server and computer sandboxes.
 A supervisor can restart the long-running provider. If it died before
 unlinking its socket, have the supervisor remove the stale socket before
 starting a new instance in the private directory.
+
+For operator diagnostics from an API container with the socket mounted,
+set `TAILSCALE_VNC_SOCKET` to its path inside the container and run:
+
+```sh
+node dist/cli/admin.js device tailscale-status --json
+node dist/cli/admin.js device tailscale-status NODE_ID
+```
