@@ -1,6 +1,7 @@
 import { abortableDelay, redactSecrets } from "@rakazo/core";
 import {
   configuredHermesOrigins,
+  hermesRunFailure,
   hermesTransport,
 } from "../../providers/external-agent/hermes/transport.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";

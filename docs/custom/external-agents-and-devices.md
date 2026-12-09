@@ -95,3 +95,9 @@ client nonces without new run IDs. Against the live profile, linking and
 remote run submission succeeded, but the Codex provider returned a usage
 limit and Hermes's configured fallback credential had expired. A live
 reply through the app is still a release gate.
+
+The live staging smoke test subsequently passed with the staging relay
+selecting Hermes's Codex provider and the profile's configured model.
+Two replies were read back from the same Rakazo conversation and client
+nonce replays reused their original run IDs. Production settings were
+not changed by this test.
