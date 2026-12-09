@@ -114,3 +114,27 @@ testing. Take a fresh coordinated snapshot with application writers
 quiesced before cutover. Keep the original image and Compose configuration
 available and verify whether a rollback can use the migrated schema or
 requires restoring the coordinated snapshot before admitting new writes.
+
+### Production rollout
+
+The previous release booted against the migrated staging database. Its web
+entry point and API health endpoint responded. Reinstalling the custom
+image restored the linked-agent staging smoke, including two live
+Codex-backed replies in the same chat.
+
+The primary self-hosted deployment was then upgraded in place. Before
+applying the additive migration, the web, API, worker, and supervisor
+services were stopped and PostgreSQL had no other client sessions in the
+application database. A fresh database dump and archives of application
+data, ingress, and web assets passed checksum verification. The migration,
+API, worker, web, and supervisor passed their rollout checks. The
+existing private web address answered from a Mac, and its installed client
+showed the existing workspace and conversation.
+
+The production Hermes relay uses an unexposed Docker HTTPS endpoint and a
+host-local Unix socket managed by a restartable service. Its authenticated
+capability probe passed. Codex is selected on linked Rakazo runs at the
+relay. The Hermes profile remains the owner of its behavior and sessions.
+The production account still needs its private linked conversation created
+and verified. The complete reply test ran on staging with the live
+profile.
