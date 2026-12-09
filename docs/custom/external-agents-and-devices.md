@@ -42,3 +42,20 @@ Test the physical-device slice with only explicitly registered devices and keep 
 The Hermes transport now implements authenticated session creation, idempotent turn submission, and status reads. It rejects URL credentials and redirects. Its fake-HTTP smoke assertions passed. On the installed Hermes profile, a fresh verification session completed two real turns, the second recalled the first reply, and replaying each operation key returned its original run ID. These runs exercised the gateway directly. They did not exercise the Rakazo composer, external agent authorization, streaming, cancellation, or failover.
 
 The server-side VNC discovery and setup tests passed (28 tests). The full suite could not exercise the graphical lifecycle over the headless SSH session. Physical takeover and browser-profile migration remain unverified. The Rakazo chat binding, discovery UI, and isolated staging deployment are pending. No production services were changed.
+
+## Tailscale VNC Mac companion
+
+The Linux audit found a GTK4 client that consumes Tailscale LocalAPI
+notifications, tracks stable node IDs, probes the 12-byte RFB greeting, and
+hands off authenticated connections to TigerVNC. The Mac companion replicates
+Tailscale discovery, explicit host/port selection, and RFB readiness checks. It
+uses Apple's Screen Sharing for viewer and credential handling. This is an
+outbound human-operated client and runs independently of Rakazo or Hermes.
+
+For later Rakazo integration, lift Linux discovery and readiness into an
+authenticated, read-only provider first. Link managed devices to the existing
+paired-device transport only after explicit ownership and capability grants.
+Raw VNC connections from clients do not imply Rakazo agent access. Keep
+physical-viewing leases separate from sandbox lifecycle and require per-device
+consent for capture and input. A discovered device with no verified listener
+should be shown as reachable on Tailscale with VNC unavailable.
