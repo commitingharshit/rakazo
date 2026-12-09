@@ -149,7 +149,7 @@ export async function runExternalAgent(hold: RunHold): Promise<boolean> {
     ) {
       return finalize({
         outcome: "failed",
-        error: "The linked agent ended the run without a reply.",
+        error: hermesRunFailure(status.status, status.error),
       });
     }
     await abortableDelay(1500, deps.shutdownSignal);

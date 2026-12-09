@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { hermesTransport } from "./transport.js";
+import { hermesRunFailure, hermesTransport } from "./transport.js";
 
 it("keeps the Hermes session and operation identity across retry", async () => {
   const submissions: Array<{ body: unknown; operation: string | null }> = [];
@@ -91,4 +91,22 @@ it("recovers a lost session receipt and stops only the specified run", async () 
     "GET /api/sessions/session-a",
     "POST /v1/runs/run-a/stop",
   ]);
+});
+
+it("classifies provider failures without exposing gateway diagnostics", async () => {
+  const transport = hermesTransport({
+    origin: "https://hermes.example",
+    key: "fixture-key",
+    fetcher: async () =>
+      Response.json({
+        run_id: "run-a",
+        status: "failed",
+        error: "HTTP 429: private gateway diagnostic",
+      }),
+  });
+  const failed = await transport.runStatus("run-a");
+  expect(hermesRunFailure(failed.status, failed.error)).toContain("usage limit");
+  expect(hermesRunFailure("failed", "HTTP 401: key expired")).toContain("rejected its credentials");
+  expect(hermesRunFailure("timed_out")).toContain("timed out");
+  expect(hermesRunFailure("failed", "private gateway diagnostic")).not.toContain("private");
 });

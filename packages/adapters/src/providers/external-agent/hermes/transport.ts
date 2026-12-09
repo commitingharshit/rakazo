@@ -10,7 +10,23 @@ const statusSchema = z.object({
   status: z.string().min(1),
   session_id: z.string().optional(),
   output: z.string().optional(),
+  error: z.string().optional(),
 });
+
+/** Publish only known failure categories. Gateway diagnostics can contain private data. */
+export function hermesRunFailure(status: string, diagnostic?: string): string {
+  if (/^(?:HTTP|Error code:)\s*429\b/i.test(diagnostic ?? "")) {
+    return "The linked agent’s model provider has reached its usage limit. Try again later.";
+  }
+  if (/^(?:HTTP|Error code:)\s*40[13]\b/i.test(diagnostic ?? "")) {
+    return "The linked agent’s model provider rejected its credentials or access. Check the model connection in Hermes.";
+  }
+  if (status === "timed_out") return "The linked agent timed out before replying.";
+  if (["cancelled", "canceled", "interrupted", "stopped"].includes(status)) {
+    return "The linked agent stopped before replying.";
+  }
+  return "The linked agent ended the run without a reply. Check the Hermes gateway logs.";
+}
 
 class HermesHttpError extends Error {
   constructor(readonly status: number) {
