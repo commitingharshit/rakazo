@@ -1,12 +1,22 @@
 import { z } from "zod";
 
-const sessionSchema = z.object({ id: z.string().min(1) });
+const sessionSchema = z.object({
+  object: z.literal("hermes.session"),
+  session: z.object({ id: z.string().min(1) }),
+});
 const runSchema = z.object({ run_id: z.string().min(1) });
 const statusSchema = z.object({
+  run_id: z.string().min(1),
   status: z.string().min(1),
   session_id: z.string().optional(),
   output: z.string().optional(),
 });
+
+class HermesHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Hermes gateway returned HTTP ${status}.`);
+  }
+}
 
 /** The endpoint must come from an authorized server-side connection, never a chat message. */
 export function hermesTransport({
@@ -48,7 +58,7 @@ export function hermesTransport({
     });
     if (!response.ok) {
       await response.body?.cancel();
-      throw new Error(`Hermes gateway returned HTTP ${response.status}.`);
+      throw new HermesHttpError(response.status);
     }
     const result = schema.safeParse(await response.json());
     if (!result.success) throw new Error("Hermes gateway returned an invalid response.");
@@ -56,15 +66,31 @@ export function hermesTransport({
   }
 
   return {
-    createSession(id: string, title: string) {
-      return request("/api/sessions", sessionSchema, { id, title });
+    // The caller persists this app-generated session ID before remote I/O. A retry
+    // after losing the create response must resolve the same session.
+    async createSession(id: string, title: string) {
+      const result = await request("/api/sessions", sessionSchema, { id, title }).catch(
+        (error: unknown) => {
+          if (!(error instanceof HermesHttpError) || error.status !== 409) throw error;
+          return request(`/api/sessions/${encodeURIComponent(id)}`, sessionSchema);
+        },
+      );
+      if (result.session.id !== id) throw new Error("Hermes returned a different session.");
+      return result.session;
     },
     submitTurn(sessionId: string, input: string, operation: string) {
       if (!operation.trim()) throw new Error("A Hermes turn requires an operation ID.");
       return request("/v1/runs", runSchema, { session_id: sessionId, input }, operation);
     },
-    runStatus(runId: string) {
-      return request(`/v1/runs/${encodeURIComponent(runId)}`, statusSchema);
+    async runStatus(runId: string) {
+      const result = await request(`/v1/runs/${encodeURIComponent(runId)}`, statusSchema);
+      if (result.run_id !== runId) throw new Error("Hermes returned a different run.");
+      return result;
+    },
+    async stopRun(runId: string) {
+      const result = await request(`/v1/runs/${encodeURIComponent(runId)}/stop`, statusSchema, {});
+      if (result.run_id !== runId) throw new Error("Hermes returned a different run.");
+      return result;
     },
   };
 }

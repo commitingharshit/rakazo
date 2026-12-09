@@ -11,7 +11,11 @@ it("keeps the Hermes session and operation identity across retry", async () => {
       expect(request.headers.get("Authorization")).toBe("Bearer fixture-key");
       expect(request.redirect).toBe("error");
       const path = new URL(request.url).pathname;
-      if (path === "/api/sessions") return Response.json({ id: "session-a" }, { status: 201 });
+      if (path === "/api/sessions")
+        return Response.json(
+          { object: "hermes.session", session: { id: "session-a" } },
+          { status: 201 },
+        );
       if (path === "/v1/runs") {
         submissions.push({
           body: await request.json(),
@@ -20,7 +24,12 @@ it("keeps the Hermes session and operation identity across retry", async () => {
         return Response.json({ run_id: "run-a" }, { status: 202 });
       }
       expect(path).toBe("/v1/runs/run-a");
-      return Response.json({ status: "completed", session_id: "session-a", output: "Hello" });
+      return Response.json({
+        run_id: "run-a",
+        status: "completed",
+        session_id: "session-a",
+        output: "Hello",
+      });
     },
   });
 
@@ -35,6 +44,7 @@ it("keeps the Hermes session and operation identity across retry", async () => {
     })),
   );
   await expect(transport.runStatus(first.run_id)).resolves.toEqual({
+    run_id: "run-a",
     status: "completed",
     session_id: "session-a",
     output: "Hello",
@@ -51,4 +61,34 @@ it("requires encrypted transport outside loopback and omits upstream error bodie
   await expect(transport.runStatus("run-a")).rejects.toThrow(
     /^Hermes gateway returned HTTP 403\.$/,
   );
+});
+
+it("recovers a lost session receipt and stops only the specified run", async () => {
+  const calls: string[] = [];
+  const transport = hermesTransport({
+    origin: "http://127.0.0.1:1234",
+    key: "fixture-key",
+    fetcher: async (url, init) => {
+      const request = new Request(url, init);
+      const path = new URL(request.url).pathname;
+      calls.push(`${request.method} ${path}`);
+      if (path === "/api/sessions") return new Response(null, { status: 409 });
+      if (path === "/api/sessions/session-a") {
+        return Response.json({ object: "hermes.session", session: { id: "session-a" } });
+      }
+      return Response.json({ run_id: "run-a", status: "stopping" });
+    },
+  });
+  await expect(transport.createSession("session-a", "Fixture")).resolves.toEqual({
+    id: "session-a",
+  });
+  await expect(transport.stopRun("run-a")).resolves.toEqual({
+    run_id: "run-a",
+    status: "stopping",
+  });
+  expect(calls).toEqual([
+    "POST /api/sessions",
+    "GET /api/sessions/session-a",
+    "POST /v1/runs/run-a/stop",
+  ]);
 });
