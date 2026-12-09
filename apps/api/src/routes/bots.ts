@@ -3,7 +3,6 @@ import {
   accountVaultSpaces,
   archiveBot,
   carriedBotModelPin,
-  configuredHermesOrigins,
   defaultVaultItemTitle,
   forgetBotSecret,
   forgetPageShareSecrets,
@@ -81,7 +80,6 @@ import { validateBotModelUpdate } from "../bots/bot-model-update.js";
 import { loadBotForRemoval, memberComputersOnModeSwitch } from "../bots/bot-removal.js";
 import { createBotFromTemplate, listBotTemplates } from "../bots/bot-templates.js";
 import { botIntroPrompt } from "../bots/hidden-turns.prompt.js";
-import { linkHermes } from "../bots/link-hermes.js";
 import {
   botEmailAddress,
   botEmailAddresses,
@@ -93,6 +91,7 @@ import { changedBotSettings } from "../telemetry/bot-setting-analytics.js";
 import { purgeClearedThreadMemory } from "../threads/thread-memory.js";
 import { loadMessagePage } from "../threads/thread-message-pages.js";
 import type { RouterContext } from "./context.js";
+import { hermesBotRoutes } from "./hermes-bot.js";
 import { computerContext, modelSetup, THREAD_MESSAGE_PAGE_SIZE } from "./shared.js";
 
 function vaultScope(actor: Actor, vault?: SettingsScope, everySpace?: boolean) {
@@ -368,24 +367,7 @@ export function botsRoutes(ctx: RouterContext) {
         });
         return bot;
       }),
-      linkedHermesOrigins: authed.bots.linkedHermesOrigins.handler(() => configuredHermesOrigins()),
-      linkHermes: authed.bots.linkHermes.handler(({ context, input }) =>
-        linkHermes(deps, repos, context.actor, input, context.signal),
-      ),
-      revokeHermesLink: authed.bots.revokeHermesLink.handler(async ({ context, input }) => {
-        const { actor } = context;
-        const revoked = await deps.prisma.externalAgentLink.updateMany({
-          where: {
-            botId: input.botId,
-            provider: "hermes",
-            bot: { spaceId: actor.spaceId, userId: actor.userId },
-          },
-          data: { revokedAt: new Date() },
-        });
-        if (!revoked.count)
-          throw new ORPCError("NOT_FOUND", { message: "Linked agent not found." });
-        return { ok: true as const };
-      }),
+      ...hermesBotRoutes(ctx),
       importPreview: authed.bots.importPreview.handler(async ({ context, input }) =>
         previewAgentImport(agentImportServices as AgentImportServices, context.actor, input),
       ),

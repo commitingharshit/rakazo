@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { configuredHermesOrigins, hermesTransport } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
+import { ClientError } from "@rakazo/core";
 import type { createRepos } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import type { RouterDeps } from "../router.js";
@@ -36,10 +37,10 @@ export async function linkHermes(
   try {
     await hermesTransport({ origin, key: input.key }).checkCapabilities();
   } catch {
-    throw new ORPCError("BAD_REQUEST", {
-      message:
-        "Could not verify this Hermes gateway. Check the gateway key and supported features.",
-    });
+    throw new ClientError(
+      "BAD_REQUEST",
+      "Could not verify this Hermes gateway. Check the gateway key and supported features.",
+    );
   }
   signal.throwIfAborted();
   const stored = await deps.secrets.put(input.key, {

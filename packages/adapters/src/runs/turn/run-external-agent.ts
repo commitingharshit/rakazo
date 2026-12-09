@@ -1,5 +1,4 @@
-import { setTimeout as delay } from "node:timers/promises";
-import { redactSecrets } from "@rakazo/core";
+import { abortableDelay, redactSecrets } from "@rakazo/core";
 import {
   configuredHermesOrigins,
   hermesTransport,
@@ -153,7 +152,7 @@ export async function runExternalAgent(hold: RunHold): Promise<boolean> {
         error: "The linked agent ended the run without a reply.",
       });
     }
-    await delay(1500);
+    await abortableDelay(1500, deps.shutdownSignal);
   }
   return true;
 }
