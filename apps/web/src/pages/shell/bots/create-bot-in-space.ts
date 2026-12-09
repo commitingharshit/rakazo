@@ -17,7 +17,7 @@ export function takeFocusPrompt(botId: string): boolean {
 
 /** Creates a bot in the chosen space, then opens it without mixing two spaces' state. */
 export async function createBotInSpace(
-  { spaceId, ...input }: CreateBotDialogInput,
+  { spaceId, hermes, ...input }: CreateBotDialogInput,
   client: RpcClient,
   shell: {
     navigationRevision: RefObject<number>;
@@ -29,19 +29,19 @@ export async function createBotInSpace(
   },
 ): Promise<void> {
   const revision = shell.navigationRevision.current;
-  const bot = await (spaceId ? rpcForSpace(spaceId) : client).bots.create({
-    ...input,
-    notifyOnFinish: true,
-  });
+  const bots = (spaceId ? rpcForSpace(spaceId) : client).bots;
+  const bot = hermes
+    ? await bots.linkHermes({ name: input.name, ...hermes })
+    : await bots.create({ ...input, notifyOnFinish: true });
   shell.closeDialog();
   if (spaceId) {
     // Moving on while the request ran keeps the user where they went, out of the other space.
     if (shell.navigationRevision.current !== revision) return;
-    pendingFocusBotId = bot.id;
+    if (!hermes) pendingFocusBotId = bot.id;
     shell.openSpaceChat(spaceId, `/app/${bot.id}`);
     return;
   }
   shell.openCreatedBot(bot);
-  await shell.startFocusPrompt(bot.id);
+  if (!hermes) await shell.startFocusPrompt(bot.id);
   await bestEffort("refresh bots after creating one", shell.refreshBots());
 }

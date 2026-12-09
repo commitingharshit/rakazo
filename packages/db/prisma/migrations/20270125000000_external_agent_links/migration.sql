@@ -98,11 +98,12 @@ CREATE POLICY "external_agent_links_system" ON "external_agent_links"
 
 CREATE POLICY "external_agent_sessions_owner" ON "external_agent_sessions" USING (
     EXISTS (
-        SELECT 1 FROM "threads" t JOIN "bots" b ON b."id" = t."botId"
+        SELECT 1 FROM "threads" t JOIN "bots" b ON b."id" = t."memberBotId"
         WHERE t."id" = "external_agent_sessions"."threadId"
           AND b."id" = "external_agent_sessions"."linkBotId"
           AND b."spaceId" = t."spaceId"
           AND t."spaceId" = NULLIF(current_setting('app.space_id', true), '')
+          AND t."memberUserId" = b."userId"
           AND t."userId" = b."userId"
           AND b."userId" = NULLIF(current_setting('app.user_id', true), '')
     )

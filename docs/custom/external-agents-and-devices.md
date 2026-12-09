@@ -59,3 +59,24 @@ Raw VNC connections from clients do not imply Rakazo agent access. Keep
 physical-viewing leases separate from sandbox lifecycle and require per-device
 consent for capture and input. A discovered device with no verified listener
 should be shown as reachable on Tailscale with VNC unavailable.
+
+### Enable linked Hermes bots in a development deployment
+
+Set `HERMES_AGENT_ALLOWED_ORIGINS` on the API and worker to a comma-separated
+list of operator-approved Hermes API origins. Use an origin with HTTPS and a
+trusted certificate, or HTTP loopback when the gateway shares the app
+process's network namespace. A container's loopback does not refer to the
+Docker host. Keep the gateway private and do not copy the key into the
+allowlist.
+
+The web and Electron **New bot** dialog offers **Link existing agent** when
+the allowlist is populated. Select a gateway and enter its credential. The
+API checks that it supports session resources, asynchronous runs, run
+status, stop, and idempotency before creating an owner-private linked bot.
+The key is kept in Rakazo's secret store. The selected gateway must still
+be enabled on the worker when a turn runs.
+
+Linked turns currently accept plain text. Hermes owns the linked session
+history and execution settings. The API's revoke operation preserves the
+local binding and transcript and refuses future sends. The conversation
+UI does not yet surface that operation or Hermes approval prompts.

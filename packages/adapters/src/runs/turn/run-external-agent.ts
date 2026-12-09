@@ -1,6 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { redactSecrets } from "@rakazo/core";
-import { hermesTransport } from "../../providers/external-agent/hermes/transport.js";
+import {
+  configuredHermesOrigins,
+  hermesTransport,
+} from "../../providers/external-agent/hermes/transport.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import { enqueueSteeringContinuation } from "../lifecycle/run-lifecycle.js";
 
@@ -43,12 +46,16 @@ export async function runExternalAgent(hold: RunHold): Promise<boolean> {
 
   const turn = await prisma.externalAgentTurn.findUnique({
     where: { runId: run.id },
-    include: { session: true, run: { select: { task: { select: { prompt: true } } } } },
+    include: {
+      session: { include: { thread: { select: { memberUserId: true, memberBotId: true } } } },
+      run: { select: { task: { select: { prompt: true } } } },
+    },
   });
   const secret = link.secret;
   if (
     link.provider !== "hermes" ||
     link.revokedAt ||
+    !configuredHermesOrigins().includes(link.origin) ||
     link.bot.spaceId !== run.spaceId ||
     link.bot.userId !== run.userId ||
     !secret ||
@@ -58,7 +65,9 @@ export async function runExternalAgent(hold: RunHold): Promise<boolean> {
     run.trigger !== "user" ||
     !turn ||
     turn.threadId !== run.threadId ||
-    turn.session.linkBotId !== run.botId
+    turn.session.linkBotId !== run.botId ||
+    turn.session.thread.memberUserId !== run.userId ||
+    turn.session.thread.memberBotId !== run.botId
   ) {
     return finalize({
       outcome: "failed",

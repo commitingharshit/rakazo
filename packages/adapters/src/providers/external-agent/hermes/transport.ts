@@ -18,6 +18,25 @@ class HermesHttpError extends Error {
   }
 }
 
+export function configuredHermesOrigins(value = process.env.HERMES_AGENT_ALLOWED_ORIGINS ?? "") {
+  const origins = new Set<string>();
+  for (const entry of value.split(",")) {
+    const origin = URL.parse(entry.trim());
+    if (origin && isHermesOrigin(origin)) origins.add(origin.origin);
+  }
+  return [...origins];
+}
+
+function isHermesOrigin(url: URL) {
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  return (
+    (url.protocol === "https:" || (url.protocol === "http:" && loopback)) &&
+    !url.username &&
+    !url.password &&
+    url.href === `${url.origin}/`
+  );
+}
+
 /** The endpoint must come from an authorized server-side connection, never a chat message. */
 export function hermesTransport({
   origin,
@@ -29,14 +48,7 @@ export function hermesTransport({
   fetcher?: typeof fetch;
 }) {
   const endpoint = new URL(origin);
-  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
-  if (
-    (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && loopback)) ||
-    endpoint.username ||
-    endpoint.password ||
-    endpoint.href !== `${endpoint.origin}/` ||
-    !key.trim()
-  ) {
+  if (!isHermesOrigin(endpoint) || !key.trim()) {
     throw new Error("Hermes requires a private HTTPS endpoint or a local HTTP gateway and a key.");
   }
 
@@ -66,6 +78,21 @@ export function hermesTransport({
   }
 
   return {
+    async checkCapabilities() {
+      const { features } = await request(
+        "/v1/capabilities",
+        z.object({
+          features: z.object({
+            session_resources: z.literal(true),
+            run_submission: z.literal(true),
+            run_status: z.literal(true),
+            run_stop: z.literal(true),
+            runs_idempotency: z.literal(true),
+          }),
+        }),
+      );
+      return features;
+    },
     // The caller persists this app-generated session ID before remote I/O. A retry
     // after losing the create response must resolve the same session.
     async createSession(id: string, title: string) {

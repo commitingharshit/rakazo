@@ -23,6 +23,7 @@ import { threadTarget } from "../threads/thread-send.js";
 import {
   AgentSecretInputSchema,
   AgentSecretSchema,
+  BOT_NAME_MAX_LENGTH,
   BotSchema,
   BotSectionName,
   BotSectionSchema,
@@ -72,6 +73,18 @@ export const botsRpc = {
     listArchived: oc.output(z.array(ListedBotSchema)),
     get: oc.input(botId).output(BotSchema),
     create: oc.input(CreateBotInput).output(BotSchema),
+    linkedHermesOrigins: oc.output(z.array(z.string())),
+    linkHermes: oc
+      .input(
+        z.object({
+          name: z.string().trim().min(1).max(BOT_NAME_MAX_LENGTH),
+          origin: z.url().max(2048),
+          key: z.string().trim().min(1).max(4096),
+          requestId: z.uuid(),
+        }),
+      )
+      .output(BotSchema),
+    revokeHermesLink: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     importPreview: oc.input(AgentImportPreviewInput).output(AgentImportPlanSchema),
     importCreate: oc.input(AgentImportCreateInput).output(BotSchema),
     /** In input order; one agent that cannot be created does not stop the others. */

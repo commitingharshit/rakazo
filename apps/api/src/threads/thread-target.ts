@@ -691,7 +691,8 @@ export async function sendThreadMessage(
         if (externalLink) {
           if (
             externalLink.bot.userId !== actor.userId ||
-            target.bot.thread?.id !== target.threadId
+            target.bot.thread?.memberUserId !== actor.userId ||
+            target.bot.thread.memberBotId !== target.botId
           ) {
             throw new ORPCError("FORBIDDEN", {
               message: "Only the linked agent's owner can send to it.",

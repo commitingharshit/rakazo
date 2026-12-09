@@ -30,6 +30,7 @@ import { BotLookPicker } from "./avatar-studio-popover";
 
 export interface CreateBotDialogInput {
   name: string;
+  hermes?: { origin: string; key: string; requestId: string };
   color: string;
   /** Reserve the logo preview's persistent seed through creation and retries. */
   id?: string;
@@ -44,6 +45,7 @@ export function CreateBotDialog({
   avatarSet,
   spaces,
   currentSpaceId,
+  hermesOrigins = [],
   onCancel,
   onCreate,
 }: {
@@ -51,6 +53,7 @@ export function CreateBotDialog({
   avatarSet: BotAvatarSet;
   spaces: readonly Space[];
   currentSpaceId: string | null;
+  hermesOrigins?: readonly string[];
   onCancel: () => void;
   onCreate: (input: CreateBotDialogInput, client: RpcClient) => Promise<void>;
 }) {
@@ -58,6 +61,11 @@ export function CreateBotDialog({
   const spaceSelectId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
+  const [linking, setLinking] = useState(false);
+  const [gateway, setGateway] = useState("");
+  const [gatewayKey, setGatewayKey] = useState("");
+  const [requestId] = useState(() => crypto.randomUUID());
+  const origin = hermesOrigins.includes(gateway) ? gateway : (hermesOrigins[0] ?? "");
   const [spaceId, setSpaceId] = useState(() => chooseSpaceId(null, spaces, currentSpaceId));
   useEffect(() => {
     if (spaces.length === 0) return;
@@ -72,10 +80,13 @@ export function CreateBotDialog({
   const trimmed = name.trim();
   const { botsLocked } = useMemberLimits(spaceId);
 
+  const linkValid = !linking || Boolean(origin && gatewayKey.trim());
+
   function create() {
-    if (!trimmed || submitting || botsLocked) return;
+    if (!trimmed || submitting || botsLocked || !linkValid) return;
     save.run({
       name: trimmed,
+      ...(linking ? { hermes: { origin, key: gatewayKey, requestId } } : {}),
       ...newBotLookInput(avatarSet, look),
       ...(spaceId && spaceId !== currentSpaceId ? { spaceId } : {}),
     });
@@ -104,12 +115,14 @@ export function CreateBotDialog({
         >
           <DialogHeader>
             <DialogTitle className="text-center">
-              <Trans>New bot</Trans>
+              {linking ? <Trans>Link existing agent</Trans> : <Trans>New bot</Trans>}
             </DialogTitle>
           </DialogHeader>
-          <div className="flex justify-center py-2">
-            <BotAvatar color={look.color} identity={identity} size={96} avatarSet={avatarSet} />
-          </div>
+          {!linking ? (
+            <div className="flex justify-center py-2">
+              <BotAvatar color={look.color} identity={identity} size={96} avatarSet={avatarSet} />
+            </div>
+          ) : null}
           {spaces.length > 1 ? (
             <Field>
               <FieldLabel htmlFor={spaceSelectId}>
@@ -133,6 +146,35 @@ export function CreateBotDialog({
             onChange={(event) => setName(event.target.value)}
             className="text-center"
           />
+          {linking ? (
+            <>
+              <Field>
+                <FieldLabel htmlFor="linked-hermes-gateway">
+                  <Trans>Hermes gateway</Trans>
+                </FieldLabel>
+                <OptionSelect
+                  id="linked-hermes-gateway"
+                  options={hermesOrigins.map((value) => ({ value, label: value }))}
+                  value={origin}
+                  onValueChange={setGateway}
+                  disabled={submitting}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="linked-hermes-key">
+                  <Trans>Gateway key</Trans>
+                </FieldLabel>
+                <Input
+                  id="linked-hermes-key"
+                  autoComplete="off"
+                  type="password"
+                  value={gatewayKey}
+                  onChange={(event) => setGatewayKey(event.target.value)}
+                  disabled={submitting}
+                />
+              </Field>
+            </>
+          ) : null}
           {error ? (
             <p
               role="alert"
@@ -142,21 +184,36 @@ export function CreateBotDialog({
               {error}
             </p>
           ) : null}
-          <BotLookPicker
-            value={look.color}
-            identity={identity}
-            organicIdentities={ORGANIC_PREVIEW_IDENTITIES}
-            avatarSet={avatarSet}
-            onChange={(color, picked) => {
-              setLook((current) => ({ ...current, color, identity: picked ?? current.identity }));
-            }}
-          />
+          {!linking ? (
+            <BotLookPicker
+              value={look.color}
+              identity={identity}
+              organicIdentities={ORGANIC_PREVIEW_IDENTITIES}
+              avatarSet={avatarSet}
+              onChange={(color, picked) => {
+                setLook((current) => ({ ...current, color, identity: picked ?? current.identity }));
+              }}
+            />
+          ) : null}
+          {hermesOrigins.length ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={submitting}
+              onClick={() => {
+                setLinking(!linking);
+                setGatewayKey("");
+              }}
+            >
+              {linking ? <Trans>Create a native bot</Trans> : <Trans>Link existing agent</Trans>}
+            </Button>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
               <Trans>Cancel</Trans>
             </Button>
-            <Button type="submit" disabled={!trimmed || submitting || botsLocked}>
-              <Trans>Create</Trans>
+            <Button type="submit" disabled={!trimmed || submitting || botsLocked || !linkValid}>
+              {linking ? <Trans>Link agent</Trans> : <Trans>Create</Trans>}
             </Button>
           </DialogFooter>
         </form>

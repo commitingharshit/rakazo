@@ -123,6 +123,10 @@ export function ShellDialogs({
     setCommandPaletteOpen,
   } = dialogs;
   const queries = useSpaceQueries();
+  const { data: hermesOrigins } = useQuery({
+    ...queries.bots.linkedHermesOrigins.queryOptions(),
+    enabled: createBotOpen,
+  });
   const [pageSearch, setPageSearch] = useState("");
   const pageQuery = useDeferredValue(pageSearch.trim());
   const pages = useQuery({
@@ -243,6 +247,7 @@ export function ShellDialogs({
           currentSpaceId={shellSpaceId ?? me?.spaceId ?? null}
           onCancel={() => setCreateBotOpen(false)}
           onCreate={createBot}
+          hermesOrigins={hermesOrigins}
         />
       ) : null}
 
