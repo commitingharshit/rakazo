@@ -80,3 +80,18 @@ Linked turns currently accept plain text. Hermes owns the linked session
 history and execution settings. The API's revoke operation preserves the
 local binding and transcript and refuses future sends. The conversation
 UI does not yet surface that operation or Hermes approval prompts.
+
+### Staging evidence
+
+The source-built application started in an isolated Compose project with
+independent credentials, volumes, and loopback ports. The API and worker
+reached Hermes over a TLS relay on the staging network. Hermes advertised
+idempotency as an object with support and durability flags, and the
+capability check now recognizes that representation.
+
+Through the authenticated staging RPC, a fixture gateway verified private
+bot linking, two turns on one session, persisted replies, and replay of
+client nonces without new run IDs. Against the live profile, linking and
+remote run submission succeeded, but the Codex provider returned a usage
+limit and Hermes's configured fallback credential had expired. A live
+reply through the app is still a release gate.
