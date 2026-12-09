@@ -1,0 +1,35 @@
+# Tailscale VNC provider for Rakazo
+
+Run the provider alongside the existing Linux Tailscale VNC installation.
+It imports the installed manager's status parser and RFB readiness check.
+The graphical manager and TigerVNC keep their existing behavior.
+
+```sh
+install -d -m 700 /run/user/"$(id -u)"/rakazo-vnc
+python3 provider.py \
+  --backend-dir "$HOME/.local/share/tailscale-vnc" \
+  --socket /run/user/"$(id -u)"/rakazo-vnc/provider.sock
+```
+
+The Unix socket is private to the service account. For a containerized
+consumer, run with the same numeric UID and mount the socket directory
+read-only. The consumer should open the socket from its server process.
+Keep the socket directory out of the web server and computer sandboxes.
+
+- `GET /v1/discovery` lists peers with stable Tailscale node IDs. It includes
+  the Tailscale online flag and last-seen time. It omits network addresses,
+  authentication URLs, credentials, and raw routing information.
+- `GET /v1/readiness/<node-id>` checks the current advertised Tailscale address
+  for an RFB listener on port 5900. Pass `--probe-peer <node-id>` for each
+  peer whose desktop readiness the operator permits the provider to check.
+  Unlisted IDs return 404. A successful result verifies the protocol greeting.
+  The endpoint leaves VNC authentication and session control to the viewer.
+- The adapter at
+  `packages/adapters/src/providers/managed-device/tailscale-vnc/provider.ts`
+  validates version 1 responses and caps request time and response size.
+  Application callers must scope discovery results to the user's registrations
+  before sending device information to a client.
+
+A supervisor can restart the long-running provider. If it died before
+unlinking its socket, have the supervisor remove the stale socket before
+starting a new instance in the private directory.

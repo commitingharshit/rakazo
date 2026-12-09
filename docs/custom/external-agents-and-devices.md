@@ -158,3 +158,18 @@ docker compose exec -T api node dist/cli/admin.js bot link-hermes \
 The staging operator command refused a Space without membership. It
 created one link for a valid member and returned the same bot ID when the
 same request was repeated.
+
+### Tailscale VNC discovery provider
+
+The Linux provider reuses the installed manager's Tailscale status parser
+and RFB readiness check over a private, versioned Unix socket. Its adapter
+validated live discovery from a staging API container. The selected Mac
+was online on Tailscale, and its desktop listener refused the connection.
+A readiness request for an unregistered node was denied. The response
+contains stable node IDs, status, and display information. It omits peer
+addresses and credentials.
+
+The local provider is ready for the managed-device registry. The staging
+test mounted the socket into a one-off API container. The chat application
+still needs the owner-scoped registry, device management UI, and authorized
+screen sessions before it can route a physical computer request.

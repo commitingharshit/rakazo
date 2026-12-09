@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Read-only, local transport for the installed Tailscale VNC backend."""
+
+import argparse
+import http.server
+import importlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socketserver
+import subprocess
+import sys
+import time
+
+
+PEER_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
+TAILNET_IP_RANGES = (
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("fd7a:115c:a1e0::/48"),
+)
+VNC_PORT = 5900
+DISCOVERY_PATH = "/v1/discovery"
+PEER_PATH = "/v1/readiness/"
+CACHE_SECONDS = 5
+
+
+def is_tailnet_address(host):
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return any(address in network for network in TAILNET_IP_RANGES)
+
+
+def stable_peers(peers):
+    return {
+        key: peer
+        for key, peer in peers.items()
+        if isinstance(peer, dict)
+        and isinstance(peer.get("ID"), str)
+        and PEER_ID.fullmatch(peer["ID"])
+    }
+
+
+class Provider:
+    def __init__(self, backend, tailscale, probe_ids):
+        self.backend = backend
+        self.tailscale = tailscale
+        self.probe_ids = probe_ids
+        self.cached = None
+        self.since = 0
+        self.ready = {}
+
+    def snapshot(self):
+        now = time.monotonic()
+        if self.cached is not None and now - self.since < CACHE_SECONDS:
+            return self.cached
+        result = subprocess.run(
+            [self.tailscale, "status", "--json"], capture_output=True, text=True, timeout=6
+        )
+        data = json.loads(result.stdout)
+        data["Peer"] = stable_peers(data.get("Peer") or {})
+        snapshot = self.backend.parse_status(data)
+        peers = {
+            computer.id.removeprefix("peer:"): computer
+            for computer in snapshot.computers
+            if is_tailnet_address(computer.host)
+        }
+        self.cached = (snapshot.state == "Running", peers)
+        self.since = time.monotonic()
+        return self.cached
+
+    def discovery(self):
+        running, peers = self.snapshot()
+        return {
+            "version": 1,
+            "available": running,
+            "devices": [
+                {
+                    "providerDeviceId": peer_id,
+                    "name": peer.name,
+                    "platform": peer.os,
+                    "online": peer.online,
+                    "lastSeen": peer.last_seen or None,
+                    "canCheckDesktop": peer_id in self.probe_ids,
+                }
+                for peer_id, peer in peers.items()
+            ] if running else [],
+        }
+
+    def readiness(self, peer_id):
+        if peer_id not in self.probe_ids:
+            return None
+        running, peers = self.snapshot()
+        peer = peers.get(peer_id) if running else None
+        if peer is None:
+            return {"version": 1, "state": "unavailable"}
+
+        # Only the current tailnet address for this stable identity is probed.
+        # An online flag can lag a wakeup, so check the RFB listener independently.
+        cached = self.ready.get(peer_id)
+        if cached and cached[0] == peer.host and time.monotonic() - cached[1] < CACHE_SECONDS:
+            return cached[2]
+        try:
+            self.backend.check_endpoint(peer.host, VNC_PORT, timeout=3)
+            state = "ready"
+        except self.backend.ConnectionFailure as error:
+            state = error.kind if error.kind in {"refused", "timeout", "not-vnc"} else "unavailable"
+        outcome = {"version": 1, "state": state}
+        self.ready[peer_id] = (peer.host, time.monotonic(), outcome)
+        return outcome
+
+
+class ProviderServer(socketserver.UnixStreamServer):
+    def __init__(self, path, provider):
+        self.provider = provider
+        super().__init__(path, Handler)
+
+    def get_request(self):
+        stream, address = super().get_request()
+        stream.settimeout(3)
+        return stream, address
+
+    def handle_error(self, request, client_address):
+        print("Tailscale VNC provider request failed", file=sys.stderr)
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        try:
+            if self.path == DISCOVERY_PATH:
+                return self.send_json(200, self.server.provider.discovery())
+            if self.path.startswith(PEER_PATH):
+                peer_id = self.path.removeprefix(PEER_PATH)
+                if PEER_ID.fullmatch(peer_id):
+                    outcome = self.server.provider.readiness(peer_id)
+                    if outcome is not None:
+                        return self.send_json(200, outcome)
+        except (AttributeError, KeyError, OSError, TypeError, ValueError, subprocess.TimeoutExpired):
+            return self.send_json(503, {"error": "Tailscale status is unavailable"})
+        return self.send_json(404, {"error": "Not found"})
+
+    def send_json(self, status, value):
+        body = json.dumps(value, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--socket", required=True, type=Path)
+    parser.add_argument("--backend-dir", required=True, type=Path)
+    parser.add_argument("--probe-peer", action="append", default=[])
+    options = parser.parse_args()
+    if any(not PEER_ID.fullmatch(peer_id) for peer_id in options.probe_peer):
+        parser.error("--probe-peer requires a Tailscale stable node ID")
+    tailscale = shutil.which("tailscale")
+    if not tailscale:
+        parser.error("Tailscale is not installed")
+    socket_dir = options.socket.parent.stat()
+    if socket_dir.st_uid != os.getuid() or socket_dir.st_mode & 0o077:
+        parser.error("The socket directory must be private and owned by the service user")
+    sys.path.insert(0, str(options.backend_dir.resolve()))
+    backend = importlib.import_module("backend")
+    os.umask(0o077)
+    provider = Provider(backend, tailscale, set(options.probe_peer))
+    with ProviderServer(str(options.socket), provider) as server:
+        try:
+            server.serve_forever()
+        finally:
+            options.socket.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()
