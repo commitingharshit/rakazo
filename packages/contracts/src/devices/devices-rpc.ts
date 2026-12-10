@@ -8,9 +8,20 @@ import {
   DeviceWorkSchema,
 } from "./device-actions.js";
 
+import {
+  ManagedDesktopReadinessSchema,
+  ManagedDeviceInventorySchema,
+  ManagedDeviceReadinessInput,
+} from "./managed-device.js";
+
 /** Calls a paired phone makes with its own credential, under the sign-in that paired it. */
 export const devicesRpc = {
   devices: {
+    managed: oc.output(ManagedDeviceInventorySchema),
+    checkManagedDesktop: oc
+      .input(ManagedDeviceReadinessInput)
+      .output(ManagedDesktopReadinessSchema),
+    removeManaged: oc.input(ManagedDeviceReadinessInput).output(z.object({ ok: z.literal(true) })),
     phone: oc.input(DeviceTokenInput).output(DevicePhoneSchema),
     grant: oc.input(DeviceGrantInput).output(DevicePhoneSchema),
     /** Claims the work waiting for this device and returns its commands. */

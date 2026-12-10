@@ -10,8 +10,8 @@ export const tailscaleStatusCommand: AdminCommand = {
   parse: ([nodeId, ...extra]) => {
     if (extra.length || (nodeId !== undefined && !ManagedDeviceId.safeParse(nodeId).success))
       return null;
-    return async () => {
-      const socket = process.env.TAILSCALE_VNC_SOCKET?.trim();
+    return async ({ env }) => {
+      const socket = env.tailscaleVncSocket;
       if (!socket)
         throw new AdminCommandError("The Tailscale VNC provider socket is not configured");
       const provider = tailscaleVncDiscovery(socket);

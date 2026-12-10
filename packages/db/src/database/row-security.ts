@@ -167,6 +167,7 @@ export const ROW_SECURITY_MODELS: ReadonlySet<string> = new Set([
   "ModelOAuthSession",
   "BotMcpServer",
   "Computer",
+  "ManagedDevice",
   "ComputerRun",
   "ComputerHomeVersion",
   "HomeDeletionNotice",

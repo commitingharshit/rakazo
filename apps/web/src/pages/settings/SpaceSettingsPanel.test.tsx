@@ -47,6 +47,7 @@ vi.mock("../../components/spaces/SpaceMembersSettings", () => ({
   SpaceMembersSettings: () => <div data-testid="space-members-settings" />,
 }));
 vi.mock("./SpacePolicySettings", () => ({ SpacePolicySettings: () => null }));
+vi.mock("./ManagedComputersSettings", () => ({ ManagedComputersSettings: () => null }));
 
 const client = vi.hoisted(() => ({
   spaces: {},

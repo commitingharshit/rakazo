@@ -1107,11 +1107,27 @@ model SpaceMember {
   modelRoleChoices SpaceModelRoleChoice[]
   settingOverrides SpaceSettingOverride[]
   threadReads      ThreadRead[]
+  managedDevices   ManagedDevice[]
 
   @@unique([spaceId, userId])
   @@index([organizationId, userId])
   @@index([userId, createdAt])
   @@map("space_members")
+}
+
+model ManagedDevice {
+  id               String      @id @default(cuid())
+  spaceId          String
+  userId           String
+  membership       SpaceMember @relation(fields: [spaceId, userId], references: [spaceId, userId], onDelete: Cascade)
+  provider         String
+  providerDeviceId String
+  name             String
+  platform         String
+  createdAt        DateTime    @default(now())
+
+  @@unique([spaceId, userId, provider, providerDeviceId])
+  @@map("managed_devices")
 }
 
 model Invitation {

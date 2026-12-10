@@ -26,3 +26,20 @@ export interface ManagedDeviceDiscoveryProvider {
   discoverDevices(): Promise<z.infer<typeof ManagedDeviceDiscoverySchema>>;
   checkDesktop(deviceId: string): Promise<z.infer<typeof ManagedDesktopReadinessSchema> | null>;
 }
+
+export const TAILSCALE_VNC = "tailscale-vnc";
+
+const ManagedDeviceSummarySchema = z.object({
+  id: ManagedDeviceId,
+  name: z.string(),
+  platform: z.string(),
+  network: z.enum(["online", "offline", "unknown"]),
+  canCheckDesktop: z.boolean(),
+});
+
+export const ManagedDeviceInventorySchema = z.object({
+  providerConfigured: z.boolean(),
+  devices: z.array(ManagedDeviceSummarySchema),
+});
+
+export const ManagedDeviceReadinessInput = z.object({ deviceId: ManagedDeviceId });

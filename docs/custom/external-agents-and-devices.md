@@ -173,3 +173,30 @@ The local provider is ready for the managed-device registry. The staging
 test mounted the socket into a one-off API container. The chat application
 still needs the owner-scoped registry, device management UI, and authorized
 screen sessions before it can route a physical computer request.
+
+### Register a managed computer
+
+The operator can assign an approved Tailscale device to a specific account
+in a specific Space. The node must be discoverable and enabled for desktop
+readiness in the Linux provider. Use the ID from the operator discovery
+command.
+
+```sh
+node dist/cli/admin.js device tailscale-status --json
+node dist/cli/admin.js device register-tailscale person@example.test SPACE_ID NODE_ID
+```
+
+Set `TAILSCALE_VNC_SOCKET` to the socket path inside the API container and
+mount the provider socket directory read-only. The registry stores the stable
+node ID and a display label. A repeat registration updates that label and
+keeps the existing registry ID. Space Settings shows each person's registered
+computers and separates Tailscale presence from an explicit desktop check.
+People can remove their own entries. Space membership removal also deletes
+the associated entries.
+
+The additive migration passed local PostgreSQL policy tests for owner
+visibility, cross-user and cross-Space isolation, repeat registration,
+membership checks, and cascade on membership removal. The browser fixture
+verified the list, readiness result, removal, and cancellation in both
+themes. A registered computer can report readiness. Screen streaming,
+input control, and agent execution require separate session permissions.

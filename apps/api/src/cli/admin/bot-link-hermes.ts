@@ -2,7 +2,7 @@ import { ORPCError } from "@orpc/server";
 import { Id, LinkHermesInput } from "@rakazo/contracts";
 import { createRepos, publishRosterChange, recordSecurityEvent, runAsTenant } from "@rakazo/db";
 import { linkHermes } from "../../bots/link-hermes.js";
-import { adminEmail, findAdminAccount } from "./account-target.js";
+import { adminEmail, findActiveAdminSpaceMember } from "./account-target.js";
 import type { AdminCommand } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 
@@ -17,27 +17,8 @@ export const botLinkHermesCommand: AdminCommand = {
     const target = TargetInput.safeParse({ spaceId, name, origin, requestId });
     if (!email || !target.success || extra.length) return null;
     return async ({ prisma, secrets, realtime, signal }) => {
-      const user = await findAdminAccount(prisma, email);
-      const membership = await prisma.spaceMember.findUnique({
-        where: { spaceId_userId: { spaceId: target.data.spaceId, userId: user.id } },
-        select: {
-          spaceId: true,
-          space: { select: { pausedAt: true, deletingAt: true } },
-          member: { select: { user: { select: { deactivatedAt: true } } } },
-        },
-      });
-      if (!membership || membership.member.user.deactivatedAt)
-        throw new AdminCommandError("The account must be an active member of that Space");
-      if (membership.space.pausedAt || membership.space.deletingAt)
-        throw new AdminCommandError("That Space is paused or being deleted");
-
+      const actor = await findActiveAdminSpaceMember(prisma, email, target.data.spaceId);
       const key = await readGatewayKey();
-      const actor = {
-        userId: user.id,
-        email: user.email,
-        spaceId: membership.spaceId,
-        isDeploymentOwner: false,
-      };
       let bot: Awaited<ReturnType<typeof linkHermes>>;
       try {
         bot = await runAsTenant(actor, () =>

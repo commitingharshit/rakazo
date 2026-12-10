@@ -5,11 +5,13 @@ import {
   setPhoneGrant,
   submitDeviceResult,
 } from "@rakazo/adapters";
+import { managedDeviceRegistry } from "../devices/managed-devices.js";
 import type { RouterContext } from "./context.js";
 
 /** A paired phone proves itself with its credential, under the sign-in that paired it. */
 export function devicesRoutes(ctx: RouterContext) {
   const { deps, authed } = ctx;
+  const registry = managedDeviceRegistry(deps);
   const phone = (context: { actor: { userId: string }; sessionId?: string }, token: string) =>
     pairedPhone(deps.prisma, token, {
       userId: context.actor.userId,
@@ -17,6 +19,13 @@ export function devicesRoutes(ctx: RouterContext) {
     });
   return {
     devices: {
+      managed: authed.devices.managed.handler(({ context }) => registry.list(context.actor)),
+      checkManagedDesktop: authed.devices.checkManagedDesktop.handler(({ context, input }) =>
+        registry.checkDesktop(context.actor, input.deviceId),
+      ),
+      removeManaged: authed.devices.removeManaged.handler(({ context, input }) =>
+        registry.remove(context.actor, input.deviceId),
+      ),
       phone: authed.devices.phone.handler(async ({ context, input }) =>
         phoneState(deps.prisma, await phone(context, input.deviceToken)),
       ),
