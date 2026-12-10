@@ -9,7 +9,8 @@ import { getLogger } from "@rakazo/logging";
 import type { RouterDeps } from "../router.js";
 
 export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma" | "env">) {
-  const provider = env.tailscaleVncSocket && tailscaleVncDiscovery(env.tailscaleVncSocket);
+  const socket = env.tailscaleVncSocket;
+  const provider = socket ? tailscaleVncDiscovery(socket) : undefined;
   const owner = ({ userId, spaceId }: Actor) => ({ userId, spaceId, provider: TAILSCALE_VNC });
 
   const getDevice = (actor: Actor, id: string) =>
