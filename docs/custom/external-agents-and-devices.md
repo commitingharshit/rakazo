@@ -239,3 +239,26 @@ The real Tailnet provider reported the selected Mac's listener as refused.
 A local browser fixture exercised the viewer with actual RFB pixels and
 input over the WebSocket and verified live disconnection after revocation
 in both themes. These tests use a simulated VNC endpoint for screen data.
+
+### Managed desktop production rollout
+
+The release built from `9962fc7` is running at the existing private
+application address. A production database copy restored successfully and
+accepted both managed-device migrations. The previous production build
+booted against the upgraded staging database and passed a live Alfred
+conversation smoke test. The release build then repeated the same smoke test.
+
+Before production cutover, application writers stopped and the PostgreSQL
+dump plus application, ingress and web asset archives passed checksum
+verification. The new API, worker, supervisor, web endpoint and private
+Tailnet provider passed health checks. The production Compose configuration
+now pins the release image.
+
+A signed-in Mac client displayed the enrolled device and successfully
+checked its desktop readiness. The device was reachable on the tailnet
+and refused the readiness probe at the desktop listener. Its registry
+entry had no interactive access grant. Staging opened an authenticated
+stream to a synthetic desktop only after owner opt-in. It rejected
+missing credentials, an alternate Origin, a different Space, and a
+different device ID. Revocation closed the live stream and rejected
+subsequent attempts.
