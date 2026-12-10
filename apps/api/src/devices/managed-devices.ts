@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import { tailscaleVncDiscovery } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
@@ -11,12 +12,24 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
   const provider = env.tailscaleVncSocket && tailscaleVncDiscovery(env.tailscaleVncSocket);
   const owner = ({ userId, spaceId }: Actor) => ({ userId, spaceId, provider: TAILSCALE_VNC });
 
+  const getDevice = (actor: Actor, id: string) =>
+    prisma.managedDevice.findFirst({
+      where: { id, ...owner(actor) },
+      select: { providerDeviceId: true, desktopGrantId: true },
+    });
+
   return {
     async list(actor: Actor) {
       const registered = await prisma.managedDevice.findMany({
         where: owner(actor),
         orderBy: [{ name: "asc" }, { id: "asc" }],
-        select: { id: true, name: true, platform: true, providerDeviceId: true },
+        select: {
+          id: true,
+          name: true,
+          platform: true,
+          providerDeviceId: true,
+          desktopGrantId: true,
+        },
       });
       const discovery =
         provider &&
@@ -28,26 +41,62 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
 
       return {
         providerConfigured: Boolean(provider),
-        devices: registered.map(({ providerDeviceId, ...device }) => {
+        devices: registered.map(({ providerDeviceId, desktopGrantId, ...device }) => {
           const peer = peers.get(providerDeviceId);
           return {
             ...device,
             network: networkStatus(peer?.online),
             canCheckDesktop: peer?.canCheckDesktop === true,
+            desktopSupported: peer?.desktopEnabled === true,
+            desktopEnabled: desktopGrantId !== null,
           };
         }),
       };
     },
     async checkDesktop(actor: Actor, id: string) {
-      const device = await prisma.managedDevice.findFirst({
-        where: { id, ...owner(actor) },
-        select: { providerDeviceId: true },
-      });
+      const device = await getDevice(actor, id);
       if (!device) throw new ORPCError("NOT_FOUND");
       const state =
         provider &&
         (await provider.checkDesktop(device.providerDeviceId).catch(providerUnavailable));
       return state || { version: 1 as const, state: "unavailable" as const };
+    },
+    async setDesktop(actor: Actor, id: string, enabled: boolean) {
+      const device = await getDevice(actor, id);
+      if (!device) throw new ORPCError("NOT_FOUND");
+
+      if (enabled) {
+        const discovery = provider && (await provider.discoverDevices().catch(providerUnavailable));
+        if (
+          !discovery?.available ||
+          !discovery.devices.some(
+            (peer) => peer.providerDeviceId === device.providerDeviceId && peer.desktopEnabled,
+          )
+        ) {
+          throw new ORPCError("FORBIDDEN", {
+            message: "Desktop access is disabled in the Tailnet provider.",
+          });
+        }
+      }
+
+      const { count } = await prisma.managedDevice.updateMany({
+        where: { ...owner(actor), id, desktopGrantId: enabled ? null : { not: null } },
+        data: { desktopGrantId: enabled ? randomUUID() : null },
+      });
+      if (count) {
+        await recordSecurityEvent({
+          type: enabled ? "managed_device.desktop_enabled" : "managed_device.desktop_disabled",
+          spaceId: actor.spaceId,
+          userId: actor.userId,
+          metadata: { deviceId: id, by: "owner" },
+        });
+      }
+      return { enabled: (await getDevice(actor, id))?.desktopGrantId != null };
+    },
+    async desktopBinding(actor: Actor, id: string) {
+      const device = await getDevice(actor, id);
+      if (!device?.desktopGrantId) return null;
+      return { peerId: device.providerDeviceId, grantId: device.desktopGrantId };
     },
     async remove(actor: Actor, id: string) {
       const { count } = await prisma.managedDevice.deleteMany({ where: { id, ...owner(actor) } });

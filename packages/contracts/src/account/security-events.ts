@@ -28,6 +28,8 @@ export const SECURITY_EVENT_TYPES = [
   "device.grant_revoked",
   "managed_device.registered",
   "managed_device.removed",
+  "managed_device.desktop_enabled",
+  "managed_device.desktop_disabled",
   "deployment.settings.changed",
   "approval.decided",
   "approval.policy.changed",

@@ -16,13 +16,15 @@ import {
   SettingsGroup,
   SettingsListRow,
   SettingsRow,
+  SettingsSwitchRow,
 } from "../../components/settings/SettingsRows";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
+import { ManagedDesktopViewer } from "./ManagedDesktopViewer";
 
 type Device = RpcOutput<"devices/managed">["devices"][number];
 type DesktopState = RpcOutput<"devices/checkManagedDesktop">["state"];
 
-export function ManagedComputersSettings() {
+export function ManagedComputersSettings({ spaceId }: { spaceId: string }) {
   const query = useSpaceQueries().devices.managed.queryOptions();
   const { data } = useQuery(query);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export function ManagedComputersSettings() {
         <ManagedComputerDetails
           key={device.id}
           device={device}
+          spaceId={spaceId}
           onClose={() => setSelectedId(null)}
         />
       ) : null}
@@ -57,11 +60,28 @@ export function ManagedComputersSettings() {
   );
 }
 
-function ManagedComputerDetails({ device, onClose }: { device: Device; onClose: () => void }) {
+function ManagedComputerDetails({
+  device,
+  spaceId,
+  onClose,
+}: {
+  device: Device;
+  spaceId: string;
+  onClose: () => void;
+}) {
   const { t } = useLingui();
   const queries = useSpaceQueries();
   const [readiness, setReadiness] = useState<DesktopState | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmDesktop, setConfirmDesktop] = useState(false);
+  const [showDesktop, setShowDesktop] = useState(false);
+  const access = useSave({
+    save: (enabled: boolean, rpc) =>
+      rpc.devices.setManagedDesktop({ deviceId: device.id, enabled }),
+    stale: [queries.devices.managed.queryKey()],
+    onSaved: () => setConfirmDesktop(false),
+    failed: t`Could not update desktop access`,
+  });
   const check = useSave({
     save: (deviceId: string, rpc) => rpc.devices.checkManagedDesktop({ deviceId }),
     onSaved: (result) => setReadiness(result.state),
@@ -74,6 +94,31 @@ function ManagedComputerDetails({ device, onClose }: { device: Device; onClose: 
     failed: t`Could not remove computer`,
   });
 
+  if (showDesktop && device.desktopEnabled) {
+    return (
+      <ManagedDesktopViewer
+        spaceId={spaceId}
+        deviceId={device.id}
+        name={device.name}
+        onClose={() => setShowDesktop(false)}
+      />
+    );
+  }
+  if (confirmDesktop) {
+    return (
+      <ConfirmDialog
+        title={<Trans>Allow desktop access?</Trans>}
+        description={
+          <Trans>This lets you view and control {device.name} with your Rakazo account.</Trans>
+        }
+        confirmLabel={<Trans>Allow access</Trans>}
+        variant="default"
+        onCancel={() => setConfirmDesktop(false)}
+        busy={access.pending}
+        onConfirm={() => access.run(true)}
+      />
+    );
+  }
   if (confirmRemove) {
     return (
       <ConfirmDialog
@@ -98,6 +143,19 @@ function ManagedComputerDetails({ device, onClose }: { device: Device; onClose: 
             </span>
           </DialogDescription>
         </DialogHeader>
+        {device.desktopSupported || device.desktopEnabled ? (
+          <SettingsGroup>
+            <SettingsSwitchRow
+              label={<Trans>Desktop access</Trans>}
+              checked={device.desktopEnabled}
+              disabled={access.pending}
+              onCheckedChange={(enabled) => {
+                if (enabled) setConfirmDesktop(true);
+                else access.run(false);
+              }}
+            />
+          </SettingsGroup>
+        ) : null}
         {readiness ? (
           <p className="text-body text-muted-foreground" role="status">
             <DesktopStatus state={readiness} />
@@ -121,6 +179,11 @@ function ManagedComputerDetails({ device, onClose }: { device: Device; onClose: 
           >
             {check.pending ? <Trans>Checking desktop</Trans> : <Trans>Check desktop</Trans>}
           </Button>
+          {device.desktopEnabled && device.desktopSupported ? (
+            <Button onClick={() => setShowDesktop(true)}>
+              <Trans>Open desktop</Trans>
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

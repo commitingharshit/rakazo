@@ -125,6 +125,7 @@ import { mountArtifactHttpRoutes } from "./content/artifact-routes.js";
 import { storeInboundAttachment } from "./content/artifacts.js";
 import { mountPageAppRoutes } from "./content/page-app-routes.js";
 import { mountSharedPages } from "./content/shared-pages.js";
+import { managedDesktopBrowser } from "./devices/managed-desktop-browser.js";
 import { apiEmail, emailErrorLogger } from "./email/email.js";
 import { mountEmailInboundRoute } from "./email/email-inbound.js";
 import { lifecycleEmailScheduler } from "./email/lifecycle-email.js";
@@ -935,6 +936,13 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   );
 
   let stopped: Promise<void> | undefined;
+  const desktopSockets = managedDesktopBrowser({
+    deps: routerDeps,
+    requestSession,
+    trustedOrigin: (origin) => isTrustedOrigin(origin, env),
+    existing: phoneCalls.serve(app, userDeviceHub),
+  });
+
   return {
     app,
     prisma,
@@ -949,13 +957,14 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     runtime,
     awaitIdle: inMemoryJobs ? () => inMemoryJobs.awaitIdle() : undefined,
     backgroundFailures: inMemoryJobs ? () => inMemoryJobs.failureCounts() : undefined,
-    ...phoneCalls.serve(app, userDeviceHub),
+    ...desktopSockets.upgrades,
     stop: (options = {}) => {
       if (!options.letRunsFinish) runDrain.end();
       stopped ??= (async () => {
         // Abort boot waits before draining jobs, so stop() never waits out waitForComputerReady,
         // and end run claims at once while ordinary requests still finish.
         shutdown.abort();
+        desktopSockets.close();
         // Aborted runs and live phone calls hand themselves back while realtime is still open.
         const runsStopped = Promise.all([runs?.stop(), phoneCalls.drain()]);
         // The next release polls for chat messages now; replies from turns still running send.

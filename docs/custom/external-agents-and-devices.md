@@ -216,3 +216,26 @@ This transports keyboard and pointer input as well as pixels. Before
 linking it to the app, add browser upgrade authorization and revocation
 using the managed device registry. Agent control and view-only grants
 need individual enforcement.
+
+### Browser viewing and control
+
+Managed Computers in Space Settings can grant interactive desktop access
+to an enrolled computer after the provider enables that computer's stream.
+The app starts with access off. Granting it requires owner confirmation.
+The viewer sends keyboard and pointer input and uses the desktop's own VNC
+authentication. Rakazo does not store the desktop password.
+
+The browser WebSocket requires a trusted Origin and a signed-in Space
+member with the device's current access grant. It holds that grant's ID
+and rechecks the sign-in, Space, and grant every two seconds. Removing the
+device, disabling access, or invalidating the sign-in closes the stream.
+The provider independently bounds one stream per device and a 30-minute
+lifetime. Systems that request additional server identity verification
+are refused until a verification flow is available.
+
+In staging, the device registry passed registration, retry, isolation,
+and authenticated readiness checks against the deployed database and API.
+The real Tailnet provider reported the selected Mac's listener as refused.
+A local browser fixture exercised the viewer with actual RFB pixels and
+input over the WebSocket and verified live disconnection after revocation
+in both themes. These tests use a simulated VNC endpoint for screen data.

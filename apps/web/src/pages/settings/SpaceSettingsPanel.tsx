@@ -111,7 +111,7 @@ export function SpaceSettingsPanel({
       ) : null}
       <SpaceMembersSettings space={space} onLeft={onLeft} />
       <SpacePolicySettings spaceId={space.id} />
-      <ManagedComputersSettings />
+      <ManagedComputersSettings spaceId={space.id} />
       <SpaceSettingOverrides
         hideUntilCustomized={lone}
         onUpgrade={onUpgrade}

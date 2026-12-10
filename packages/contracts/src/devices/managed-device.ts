@@ -29,6 +29,7 @@ export interface ManagedDeviceDiscoveryProvider {
 }
 
 export const TAILSCALE_VNC = "tailscale-vnc";
+export const MANAGED_DESKTOP_SOCKET_PATH = "/api/managed-desktop/connect";
 
 const ManagedDeviceSummarySchema = z.object({
   id: ManagedDeviceId,
@@ -36,6 +37,8 @@ const ManagedDeviceSummarySchema = z.object({
   platform: z.string(),
   network: z.enum(["online", "offline", "unknown"]),
   canCheckDesktop: z.boolean(),
+  desktopSupported: z.boolean(),
+  desktopEnabled: z.boolean(),
 });
 
 export const ManagedDeviceInventorySchema = z.object({

@@ -93,6 +93,11 @@
       "development": "./src/labs.ts",
       "default": "./src/labs.ts"
     },
+    "./managed-device": {
+      "types": "./src/devices/managed-device.ts",
+      "development": "./src/devices/managed-device.ts",
+      "default": "./src/devices/managed-device.ts"
+    },
     "./user-devices": {
       "types": "./src/devices/user-devices.ts",
       "development": "./src/devices/user-devices.ts",

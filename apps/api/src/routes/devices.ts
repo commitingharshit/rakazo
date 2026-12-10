@@ -23,6 +23,9 @@ export function devicesRoutes(ctx: RouterContext) {
       checkManagedDesktop: authed.devices.checkManagedDesktop.handler(({ context, input }) =>
         registry.checkDesktop(context.actor, input.deviceId),
       ),
+      setManagedDesktop: authed.devices.setManagedDesktop.handler(({ context, input }) =>
+        registry.setDesktop(context.actor, input.deviceId, input.enabled),
+      ),
       removeManaged: authed.devices.removeManaged.handler(({ context, input }) =>
         registry.remove(context.actor, input.deviceId),
       ),

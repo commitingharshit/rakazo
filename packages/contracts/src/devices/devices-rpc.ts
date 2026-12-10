@@ -21,6 +21,9 @@ export const devicesRpc = {
     checkManagedDesktop: oc
       .input(ManagedDeviceReadinessInput)
       .output(ManagedDesktopReadinessSchema),
+    setManagedDesktop: oc
+      .input(ManagedDeviceReadinessInput.extend({ enabled: z.boolean() }))
+      .output(z.object({ enabled: z.boolean() })),
     removeManaged: oc.input(ManagedDeviceReadinessInput).output(z.object({ ok: z.literal(true) })),
     phone: oc.input(DeviceTokenInput).output(DevicePhoneSchema),
     grant: oc.input(DeviceGrantInput).output(DevicePhoneSchema),

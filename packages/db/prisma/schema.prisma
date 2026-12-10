@@ -1125,6 +1125,7 @@ model ManagedDevice {
   name             String
   platform         String
   createdAt        DateTime    @default(now())
+  desktopGrantId   String?
 
   @@unique([spaceId, userId, provider, providerDeviceId])
   @@map("managed_devices")
