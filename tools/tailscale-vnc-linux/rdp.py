@@ -71,7 +71,7 @@ class RdpDisplay:
             client = subprocess.Popen(
                 ["xterm", "-title", "Remote Desktop sign-in", "-geometry", "80x24+16+16",
                  "-e", "xfreerdp3", f"/v:{host}:3389", f"/cert:fingerprint:sha256:{fingerprint}",
-                 "/from-stdin", "/f", "/smart-sizing:1280x800", "/log-level:ERROR", "-clipboard"],
+                 "/from-stdin", "/f", "-clipboard"],
                 env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             cleanup.callback(stop, client)
