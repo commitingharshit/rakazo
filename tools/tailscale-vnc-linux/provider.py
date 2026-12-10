@@ -76,7 +76,11 @@ class Provider:
             [self.tailscale, "status", "--json"], capture_output=True, text=True, timeout=6
         )
         data = json.loads(result.stdout)
-        data["Peer"] = stable_peers(data.get("Peer") or {})
+        # The server itself is a physical desktop candidate as well as the
+        # host of Rakazo's separate sandboxes.
+        peers_and_self = dict(data.get("Peer") or {})
+        peers_and_self["self"] = data.get("Self")
+        data["Peer"] = stable_peers(peers_and_self)
         snapshot = self.backend.parse_status(data)
         peers = {
             computer.id.removeprefix("peer:"): computer

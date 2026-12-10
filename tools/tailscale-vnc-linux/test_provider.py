@@ -21,6 +21,7 @@ class ProviderTests(unittest.TestCase):
         self.provider = Provider(self.backend, "/usr/bin/tailscale", {"allowed"})
         self.status = {
             "BackendState": "Running",
+            "Self": {"ID": "primary", "host": "100.100.101.104"},
             "Peer": {
                 "key1": {"ID": "allowed", "host": "100.100.101.102"},
                 "key2": {"ID": "unlisted", "host": "fd7a:115c:a1e0::23"},
@@ -50,7 +51,7 @@ class ProviderTests(unittest.TestCase):
     def test_discovery_uses_stable_ids_and_omits_addresses(self):
         with self.mock_status():
             discovery = self.provider.discovery()
-        self.assertEqual([d["providerDeviceId"] for d in discovery["devices"]], ["allowed", "unlisted"])
+        self.assertEqual([d["providerDeviceId"] for d in discovery["devices"]], ["allowed", "unlisted", "primary"])
         self.assertNotIn("100.100.101.102", json.dumps(discovery))
         self.assertNotIn(self.status["AuthURL"], json.dumps(discovery))
 

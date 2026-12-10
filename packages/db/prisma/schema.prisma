@@ -148,6 +148,7 @@ model User {
   signupSurvey                SignupSurvey?
   computerRuns                ComputerRun[]
   devices                     UserDevice[]
+  preferredComputerDeviceId   String?
   phoneLines                  PhoneLine[]
   phoneCalls                  PhoneCall[]
 

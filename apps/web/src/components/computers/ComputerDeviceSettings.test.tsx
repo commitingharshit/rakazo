@@ -12,6 +12,8 @@ import { createQueryRoot as createRoot } from "../../lib/query/query-root.test-s
 import { rpc } from "../../lib/query/rpc";
 import { ComputerDeviceSettings } from "./ComputerDeviceSettings";
 
+vi.mock("./AgentComputerChoice", () => ({ AgentComputerChoice: () => null }));
+
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("@rakazo/ui-web", () => ({
   SectionHeading: ({ children }: { children?: ReactNode }) => <h3>{children}</h3>,

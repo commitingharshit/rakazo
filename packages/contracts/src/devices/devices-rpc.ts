@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import * as z from "zod";
+import { Id } from "../ids.js";
 import {
   DeviceGrantInput,
   DevicePhoneSchema,
@@ -18,6 +19,10 @@ import {
 export const devicesRpc = {
   devices: {
     managed: oc.output(ManagedDeviceInventorySchema),
+    agentComputer: oc.output(z.object({ deviceId: Id.nullable() })),
+    setAgentComputer: oc
+      .input(z.object({ deviceId: Id.nullable() }))
+      .output(z.object({ deviceId: Id.nullable() })),
     checkManagedDesktop: oc
       .input(ManagedDeviceReadinessInput)
       .output(ManagedDesktopReadinessSchema),

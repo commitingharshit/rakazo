@@ -1,8 +1,8 @@
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
 import { MEETING_CALENDAR_RETURN_PARAM } from "@rakazo/contracts";
 import { BotAvatar, Button, GroupAvatar } from "@rakazo/ui-web";
-import { Gift, Menu, Phone, Video } from "lucide-react";
+import { Gift, Menu, Monitor, Phone, Video } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useBilling } from "../../../components/billing/SubscriptionGate";
@@ -25,6 +25,8 @@ export function ChatHeader({
   voiceReady,
   inCall,
   panelOpen,
+  computersOpen,
+  onToggleComputers,
   onOpenNavigation,
   onTogglePanel,
   onCall,
@@ -39,6 +41,8 @@ export function ChatHeader({
   voiceReady: boolean;
   inCall: boolean;
   panelOpen: boolean;
+  computersOpen?: boolean;
+  onToggleComputers?: () => void;
   onOpenNavigation: () => void;
   onTogglePanel: () => void;
   onCall: (bot: Bot) => void;
@@ -101,6 +105,23 @@ export function ChatHeader({
         <div />
       )}
       <div className="flex items-center justify-self-end gap-2">
+        {onToggleComputers && (active || inGroup) ? (
+          <IconTooltip label={t`Computers`}>
+            <Button
+              variant="floating"
+              size="lg"
+              className="app-no-drag gap-2 px-2.5"
+              aria-label={t`Computers`}
+              aria-expanded={computersOpen}
+              onClick={onToggleComputers}
+            >
+              <Monitor strokeWidth={1.75} className="size-4.5" aria-hidden />
+              <span className="hidden xl:inline">
+                <Trans>Computers</Trans>
+              </span>
+            </Button>
+          </IconTooltip>
+        ) : null}
         {phoneCallsEnabled && !inGroup && active ? (
           <IconTooltip label={inCall ? t`Open call` : t`Call`}>
             <Button

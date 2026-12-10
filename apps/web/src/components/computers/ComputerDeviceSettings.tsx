@@ -12,6 +12,8 @@ import { errorText } from "../../lib/query/user-error";
 import { Notice } from "../Notice";
 import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "../settings/SettingsRows";
 
+import { AgentComputerChoice } from "./AgentComputerChoice";
+
 type ThisComputer = { allowed: boolean; setAllowed: (allowed: boolean) => Promise<unknown> };
 
 /** A remote server pairs this computer; the app-managed local stack runs bots on it directly. */
@@ -108,7 +110,10 @@ export function ComputerDeviceSettings() {
   const pending = change.pending;
 
   return (
-    <SettingsGroup title={<Trans>Your devices</Trans>} data-testid="computer-devices">
+    <SettingsGroup
+      title={<Trans>Agent access and paired clients</Trans>}
+      data-testid="computer-devices"
+    >
       {plainHttp ? (
         <p className="px-4 py-3 text-body-sm text-muted-foreground">
           <Trans>Plain HTTP does not pair this computer. Use HTTPS, or a loopback server.</Trans>
@@ -127,6 +132,7 @@ export function ComputerDeviceSettings() {
           }
         />
       ) : null}
+      <AgentComputerChoice devices={devices} deviceListKey={devicesQuery.queryKey} />
       {devicesFailed ? (
         <div className="px-4 py-3">
           <Notice tone="error">

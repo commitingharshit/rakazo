@@ -49,9 +49,15 @@ interface ConnectionRow {
 function fakePrisma() {
   const devices = new Map<string, DeviceRow>();
   const connections = new Map<string, ConnectionRow>();
+  const preferences = new Map<string, string>();
   const ids = (where: { id?: { in: string[] } | string }) =>
     typeof where.id === "string" ? [where.id] : (where.id?.in ?? [...devices.keys()]);
   const prisma = {
+    user: {
+      findUnique: async ({ where }: { where: { id: string } }) => ({
+        preferredComputerDeviceId: preferences.get(where.id) ?? null,
+      }),
+    },
     userDevice: {
       findUnique: async ({
         where,
@@ -171,7 +177,12 @@ function fakePrisma() {
     },
     $transaction: (run: (tx: unknown) => Promise<unknown>) => run(prisma),
   };
-  return { prisma: prisma as unknown as PrismaClient, deviceRows: devices, connections };
+  return {
+    prisma: prisma as unknown as PrismaClient,
+    deviceRows: devices,
+    connections,
+    preferences,
+  };
 }
 
 class FakeSocket extends EventEmitter implements UserDeviceSocket {
@@ -419,6 +430,26 @@ describe("user device gateway in the holding process", () => {
     await hub.attach(device, new FakeSocket());
     expect((await devices.connected("user-1"))?.deviceId).toBe(device.id);
     expect((await devices.list("user-1")).find((row) => row.bound)?.deviceId).toBe(device.id);
+  });
+
+  it("uses the explicitly selected computer and does not fall back when it goes offline", async () => {
+    const { hub, devices, deviceRows, connections, preferences } = setup();
+    const chosen = { ...device, id: "preferred", name: "Desk PC" };
+    deviceRows.set(chosen.id, { ...deviceRows.get(device.id)!, ...chosen, createdAt: new Date(1) });
+    await hub.attach(device, new FakeSocket());
+    await hub.attach(chosen, new FakeSocket());
+
+    preferences.set(device.userId, chosen.id);
+    expect((await devices.connected(device.userId))?.deviceId).toBe(chosen.id);
+    expect((await devices.connected(device.userId, device.id))?.deviceId).toBe(device.id);
+    connections.get(chosen.id)!.heartbeatAt = new Date(Date.now() - 10 * 60_000);
+    expect(await devices.connected(device.userId)).toBeNull();
+    await expect(
+      collect(devices.request(device.userId, environment, new AbortController().signal)),
+    ).rejects.toThrow(USER_DEVICE_OFFLINE_MESSAGE);
+
+    preferences.delete(device.userId);
+    expect((await devices.connected(device.userId))?.deviceId).toBe(device.id);
   });
 
   it.each(["unknown", "foreign", "disabled", "disconnected"])(

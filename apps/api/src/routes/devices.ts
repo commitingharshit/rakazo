@@ -5,6 +5,7 @@ import {
   setPhoneGrant,
   submitDeviceResult,
 } from "@rakazo/adapters";
+import { agentComputer, setAgentComputer } from "../devices/agent-computer.js";
 import { managedDeviceRegistry } from "../devices/managed-devices.js";
 import type { RouterContext } from "./context.js";
 
@@ -19,6 +20,12 @@ export function devicesRoutes(ctx: RouterContext) {
     });
   return {
     devices: {
+      agentComputer: authed.devices.agentComputer.handler(({ context }) =>
+        agentComputer(deps.prisma, context.actor.userId),
+      ),
+      setAgentComputer: authed.devices.setAgentComputer.handler(({ context, input }) =>
+        setAgentComputer(deps.prisma, context.actor.userId, input.deviceId),
+      ),
       managed: authed.devices.managed.handler(({ context }) => registry.list(context.actor)),
       checkManagedDesktop: authed.devices.checkManagedDesktop.handler(({ context, input }) =>
         registry.checkDesktop(context.actor, input.deviceId),

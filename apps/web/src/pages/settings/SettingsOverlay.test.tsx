@@ -64,6 +64,7 @@ vi.mock("../../components/spaces/SpaceMembersSettings", () => ({
   ),
 }));
 vi.mock("./SpaceSettingOverrides", () => ({ SpaceSettingOverrides: () => null }));
+vi.mock("./ComputerConnectionsSettings", () => ({ ComputerConnectionsSettings: () => null }));
 vi.mock("./SpaceSettingsPanel", () => ({
   SpaceSettingsPanel: ({
     space,

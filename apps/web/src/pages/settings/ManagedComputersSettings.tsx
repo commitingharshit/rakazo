@@ -8,8 +8,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Input,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import {
@@ -24,17 +26,45 @@ import { ManagedDesktopViewer } from "./ManagedDesktopViewer";
 type Device = RpcOutput<"devices/managed">["devices"][number];
 type DesktopState = RpcOutput<"devices/checkManagedDesktop">["state"];
 
-export function ManagedComputersSettings({ spaceId }: { spaceId: string }) {
+export function ManagedComputersSettings({
+  spaceId,
+  title = <Trans>Managed computers</Trans>,
+  showWhenUnavailable = false,
+}: {
+  spaceId: string;
+  title?: ReactNode;
+  showWhenUnavailable?: boolean;
+}) {
+  const { t } = useLingui();
   const query = useSpaceQueries().devices.managed.queryOptions();
-  const { data } = useQuery(query);
+  const { data, isError, isPending } = useQuery(query);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const filter = search.trim().toLocaleLowerCase();
+  const matches =
+    data?.devices.filter((entry) =>
+      `${entry.name} ${entry.platform}`.toLocaleLowerCase().includes(filter),
+    ) ?? [];
   const device = data?.devices.find(({ id }) => id === selectedId);
-  if (!data || (!data.providerConfigured && !data.devices.length)) return null;
+  if (!showWhenUnavailable && (!data || (!data.providerConfigured && !data.devices.length)))
+    return null;
 
   return (
-    <SettingsGroup title={<Trans>Managed computers</Trans>}>
-      {data.devices.length ? (
-        data.devices.map((entry) => (
+    <SettingsGroup title={title}>
+      {(data?.devices.length ?? 0) > 1 ? (
+        <SettingsRow
+          label={
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t`Search computers`}
+              aria-label={t`Search computers`}
+            />
+          }
+        />
+      ) : null}
+      {matches.length ? (
+        matches.map((entry) => (
           <SettingsListRow
             key={entry.id}
             label={entry.name}
@@ -46,7 +76,21 @@ export function ManagedComputersSettings({ spaceId }: { spaceId: string }) {
           </SettingsListRow>
         ))
       ) : (
-        <SettingsRow label={<Trans>No managed computers</Trans>} />
+        <SettingsRow
+          label={
+            isPending ? (
+              <Trans>Loading computers</Trans>
+            ) : isError ? (
+              <Trans>Could not load managed computers</Trans>
+            ) : data?.devices.length ? (
+              <Trans>No matching computers</Trans>
+            ) : !data?.providerConfigured ? (
+              <Trans>Tailscale VNC is unavailable on this server</Trans>
+            ) : (
+              <Trans>No managed computers</Trans>
+            )
+          }
+        />
       )}
       {device ? (
         <ManagedComputerDetails

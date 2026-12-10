@@ -756,6 +756,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             voiceReady={Boolean(voiceStatus?.ready)}
             inCall={Boolean(active) && call?.botId === active?.id}
             panelOpen={chatPanelOpen}
+            computersOpen={panel === "computers"}
+            onToggleComputers={() =>
+              setPanel((selected) => (selected === "computers" ? null : "computers"))
+            }
             onOpenNavigation={() => setMobileSidebarOpen(true)}
             onTogglePanel={toggleChatPanel}
             onCall={openCall}
@@ -864,6 +868,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
         onCoversChat={setPanelCoversChat}
         onOverlays={setPanelOverlays}
         computerOpen={computerOpen}
+        computersSpaceId={bootstrapMe?.spaceId}
+        onComputerSettings={() => openSettings("computer")}
+        sandboxProvider={bootstrapMe?.sandboxProvider}
         computerPanel={
           active ? (
             <ComputerPanel

@@ -43,6 +43,7 @@ import type { SettingsSpace } from "../shell/create-delete-dialogs";
 import type { SettingsSection } from "../shell/shell-overlay-url";
 import { ComputerSettingsPanel, GeneralSettingsPanels } from "./AccountSettingsOverlay";
 import { BillingSettingsPanel } from "./BillingSettingsPanel";
+import { ComputerConnectionsSettings } from "./ComputerConnectionsSettings";
 import { LabsSettingsPanel } from "./LabsSettingsPanel";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 import { MessagingSettingsPanel } from "./MessagingSettingsPanel";
@@ -149,6 +150,7 @@ export function SettingsOverlay({
   const { phoneAccess } = useDesktopPhoneAccess();
   // With computer settings on, the tab always shows, so someone with none can see how to add one.
   const showComputer =
+    Boolean(sandboxProvider) ||
     computerSettingsEnabled ||
     showComputerSetup ||
     Boolean(cloud.data) ||
@@ -479,6 +481,10 @@ export function SettingsOverlay({
                   ) : null}
                   {section === "computer" && showComputer ? (
                     <div className="space-y-8">
+                      <ComputerConnectionsSettings
+                        spaceId={selectedSpaceId() ?? space?.id ?? spaces[0]?.id ?? null}
+                        sandboxProvider={sandboxProvider}
+                      />
                       <ComputerSettingsPanel
                         setup={showComputerSetup}
                         sandboxProvider={sandboxProvider}

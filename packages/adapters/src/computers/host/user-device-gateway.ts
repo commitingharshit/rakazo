@@ -495,18 +495,26 @@ export class UserDevices implements UserDeviceGateway {
   }
 
   private async route(userId: string, deviceId?: string) {
-    const connection = await runAsSystem("find a user's connected device", () =>
-      this.deps.prisma.userDeviceConnection.findFirst({
+    const connection = await runAsSystem("find a user's connected device", async () => {
+      const preferred =
+        deviceId === undefined
+          ? await this.deps.prisma.user.findUnique({
+              where: { id: userId },
+              select: { preferredComputerDeviceId: true },
+            })
+          : null;
+      const target = deviceId ?? preferred?.preferredComputerDeviceId ?? undefined;
+      return this.deps.prisma.userDeviceConnection.findFirst({
         where: {
           heartbeatAt: { gt: new Date(Date.now() - STALE_AFTER_MS) },
           device: { userId, revokedAt: null, kind: PAIRED_DEVICE_KIND.computer },
-          ...(deviceId !== undefined ? { deviceId } : {}),
+          ...(target !== undefined ? { deviceId: target } : {}),
         },
         // Pairing order, not connection time, so a reconnect never moves bots to another computer.
         orderBy: [{ device: { createdAt: "asc" } }, { deviceId: "asc" }],
         include: { device: { select: { name: true, platform: true } } },
-      }),
-    );
+      });
+    });
     if (!connection) return null;
     return {
       deviceId: connection.deviceId,

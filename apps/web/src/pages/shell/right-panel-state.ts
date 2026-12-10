@@ -2,6 +2,7 @@ export type Panel =
   | "routines"
   | "pages"
   | "settings"
+  | "computers"
   | "routine"
   | "create-group"
   | "group-settings"
@@ -15,12 +16,16 @@ export type RightPanelState = { panel: Panel; routineId?: string };
  * `group-settings` handles Escape itself around in-flight saves.
  */
 export function panelClosesOnEscape(panel: Panel, computerOpen: boolean): boolean {
-  return !computerOpen && (panel === "settings" || panel === "pages" || panel === "routines");
+  return (
+    !computerOpen &&
+    (panel === "settings" || panel === "pages" || panel === "routines" || panel === "computers")
+  );
 }
 
 /** Panels that are safe to remember across reloads. */
 const durablePanels: readonly (string | null)[] = [
   "computer",
+  "computers",
   "routines",
   "pages",
   "settings",

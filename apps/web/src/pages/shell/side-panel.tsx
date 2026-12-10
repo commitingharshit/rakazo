@@ -9,6 +9,7 @@ import { RoutineEditor } from "../routines/RoutineEditor";
 import type { RoutineList } from "../routines/RoutineList";
 import { CreateGroupForm, GroupSettings } from "../space/GroupPanel";
 import { BotSettings } from "./bots/bot-panel";
+import { ComputerWorkspaces } from "./computers/computer-workspaces";
 import { PanelHeader } from "./panel-header";
 import { ResizableSidePanel } from "./resizable-side-panel";
 import type { Panel } from "./right-panel-state";
@@ -31,6 +32,9 @@ export function ShellSidePanel({
   refreshGroupThread,
   computerOpen,
   computerPanel,
+  computersSpaceId,
+  onComputerSettings,
+  sandboxProvider,
   routineList,
   routineEditorProps,
   openBot,
@@ -54,6 +58,9 @@ export function ShellSidePanel({
   refreshGroupThread: (groupId: string) => Promise<ThreadSnapshot>;
   computerOpen: boolean;
   computerPanel: ReactNode;
+  computersSpaceId?: string;
+  onComputerSettings: () => void;
+  sandboxProvider?: string | null;
   routineList: Omit<ComponentProps<typeof RoutineList>, "preview">;
   routineEditorProps: ComponentProps<typeof RoutineEditor> | null;
   openBot: (botId: string) => void;
@@ -93,7 +100,11 @@ export function ShellSidePanel({
           panel !== "create-group" &&
           panel !== "group-settings" ? (
             <PanelHeader>
-              {!active && panel !== "settings" ? (
+              {panel === "computers" ? (
+                <span className="text-body-lg font-medium">
+                  <Trans>Computers</Trans>
+                </span>
+              ) : !active && panel !== "settings" ? (
                 <span className="text-body text-muted-foreground">
                   <Trans>Group</Trans>
                 </span>
@@ -109,6 +120,14 @@ export function ShellSidePanel({
                 </Button>
               </div>
             </PanelHeader>
+          ) : null}
+          {panel === "computers" && computersSpaceId ? (
+            <ComputerWorkspaces
+              spaceId={computersSpaceId}
+              sandboxProvider={sandboxProvider}
+              desktop={active ? computerPanel : null}
+              onComputerSettings={onComputerSettings}
+            />
           ) : null}
           {panel === "create-group" ? (
             <CreateGroupForm
