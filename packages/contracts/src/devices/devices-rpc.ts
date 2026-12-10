@@ -15,14 +15,21 @@ import {
   ManagedDeviceReadinessInput,
 } from "./managed-device.js";
 
+import { PairedComputerPolicy } from "./paired-computer-policy.js";
+
 /** Calls a paired phone makes with its own credential, under the sign-in that paired it. */
 export const devicesRpc = {
   devices: {
+    pairedComputerPolicies: oc.output(z.record(Id, PairedComputerPolicy)),
+    setPairedComputerPolicy: oc
+      .input(z.object({ deviceId: Id, policy: PairedComputerPolicy }))
+      .output(z.object({ ok: z.literal(true) })),
     managed: oc.output(ManagedDeviceInventorySchema),
     agentComputer: oc.output(z.object({ deviceId: Id.nullable() })),
     setAgentComputer: oc
       .input(z.object({ deviceId: Id.nullable() }))
       .output(z.object({ deviceId: Id.nullable() })),
+    addDiscovered: oc.input(ManagedDeviceReadinessInput).output(z.object({ ok: z.literal(true) })),
     checkManagedDesktop: oc
       .input(ManagedDeviceReadinessInput)
       .output(ManagedDesktopReadinessSchema),

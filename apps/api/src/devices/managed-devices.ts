@@ -13,6 +13,10 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
   const provider = socket ? tailscaleVncDiscovery(socket) : undefined;
   const owner = ({ userId, spaceId }: Actor) => ({ userId, spaceId, provider: TAILSCALE_VNC });
 
+  // Tailnet inventory is private to a deployment-configured member and space.
+  const canDiscover = (actor: Actor) =>
+    env.tailscaleVncInventoryOwner === `${actor.userId}:${actor.spaceId}`;
+
   const getDevice = (actor: Actor, id: string) =>
     prisma.managedDevice.findFirst({
       where: { id, ...owner(actor) },
@@ -34,7 +38,7 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
       });
       const discovery =
         provider &&
-        registered.length > 0 &&
+        (registered.length > 0 || canDiscover(actor)) &&
         (await provider.discoverDevices().catch(providerUnavailable));
       const peers = new Map(
         discovery ? discovery.devices.map((device) => [device.providerDeviceId, device]) : [],
@@ -42,6 +46,19 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
 
       return {
         providerConfigured: Boolean(provider),
+        discovered: canDiscover(actor)
+          ? ((discovery || null)?.devices
+              .filter(
+                (peer) =>
+                  !registered.some((device) => device.providerDeviceId === peer.providerDeviceId),
+              )
+              .map((peer) => ({
+                id: peer.providerDeviceId,
+                name: peer.name,
+                platform: peer.platform,
+                network: networkStatus(peer.online),
+              })) ?? [])
+          : [],
         devices: registered.map(({ providerDeviceId, desktopGrantId, ...device }) => {
           const peer = peers.get(providerDeviceId);
           return {
@@ -53,6 +70,15 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
           };
         }),
       };
+    },
+    async addDiscovered(actor: Actor, id: string) {
+      if (!provider || !canDiscover(actor)) throw new ORPCError("NOT_FOUND");
+      const discovery = await provider.discoverDevices().catch(providerUnavailable);
+      const peer =
+        discovery?.available && discovery.devices.find((device) => device.providerDeviceId === id);
+      if (!peer) throw new ORPCError("NOT_FOUND");
+      await registerManagedDevice(prisma, actor, peer);
+      return { ok: true as const };
     },
     async checkDesktop(actor: Actor, id: string) {
       const device = await getDevice(actor, id);

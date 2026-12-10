@@ -27,8 +27,10 @@ Keep the socket directory out of the web server and computer sandboxes.
 - The adapter at
   `packages/adapters/src/providers/managed-device/tailscale-vnc/provider.ts`
   validates version 1 responses and caps request time and response size.
-  Application callers must scope discovery results to the user's registrations
-  before sending device information to a client.
+  Rakazo shows registered devices by default. An operator can additionally expose
+  the Tailnet inventory to a single member of a single space by setting
+  `TAILSCALE_VNC_INVENTORY_OWNER` to `USER_ID:SPACE_ID` in the API container.
+  Discovery and registration leave desktop access disabled.
 
 A supervisor can restart the long-running provider. If it died before
 unlinking its socket, have the supervisor remove the stale socket before

@@ -53,6 +53,7 @@ export * from "./computers/terminal.js";
 export * from "./devices/device-actions.js";
 export * from "./devices/devices-rpc.js";
 export * from "./devices/managed-device.js";
+export * from "./devices/paired-computer-policy.js";
 export * from "./devices/paired-device.js";
 export * from "./devices/user-devices.js";
 export * from "./experiments.js";

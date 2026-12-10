@@ -81,6 +81,7 @@ export const BotSchema = z.object({
   replyMode: ReplyModeSchema.default("chat"),
   conversationMode: ConversationModeSchema.default("shared"),
   /** The viewer may switch conversationMode: the bot's creator or a Space owner. */
+  ownedByViewer: z.boolean().optional(),
   canChangeConversationMode: z.boolean().optional(),
   disabledBuiltinTools: z.array(z.string()).default([]),
   webhookConfigured: z.boolean(),

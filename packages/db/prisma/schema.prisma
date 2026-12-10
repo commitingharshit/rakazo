@@ -280,6 +280,7 @@ model UserDevice {
   connections UserDeviceConnection[]
   grants      DeviceGrant[]
   invocations DeviceInvocation[]
+  agentAccess Json @default("{}")
 
   @@index([userId, revokedAt])
   @@map("user_devices")

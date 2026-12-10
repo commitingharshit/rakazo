@@ -466,6 +466,16 @@ function ShellSidebarFooter({
           setMenuOpen(false);
           openIntegrations();
         }}
+        onAgents={() => {
+          setMenuOpen(false);
+          closeMobileSidebar();
+          navigate("/app/agents");
+        }}
+        onComputers={() => {
+          setMenuOpen(false);
+          closeMobileSidebar();
+          navigate("/app/computers");
+        }}
         onSkills={() => {
           setMenuOpen(false);
           openSkills();

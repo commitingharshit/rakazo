@@ -1,6 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { Button } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { SettingsGroup, SettingsRow } from "../../../components/settings/SettingsRows";
 import { ManagedComputersSettings } from "../../settings/ManagedComputersSettings";
 
@@ -32,6 +33,9 @@ export function ComputerWorkspaces({
           </SettingsRow>
         </SettingsGroup>
       ) : null}
+      <Button variant="secondary" render={<Link to="/app/computers" />}>
+        <Trans>See all computers</Trans>
+      </Button>
       <ManagedComputersSettings
         spaceId={spaceId}
         title={<Trans>Tailscale VNC computers</Trans>}

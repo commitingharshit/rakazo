@@ -36,6 +36,7 @@ interface DeviceRow {
   createdAt?: Date;
   revokedAt: Date | null;
   lastSeenAt: Date | null;
+  agentAccess?: unknown;
 }
 interface ConnectionRow {
   deviceId: string;
@@ -167,7 +168,10 @@ function fakePrisma() {
           })[0];
         if (!row) return null;
         const device = devices.get(row.deviceId)!;
-        return { ...row, device: { name: device.name, platform: device.platform } };
+        return {
+          ...row,
+          device: { name: device.name, platform: device.platform, agentAccess: device.agentAccess },
+        };
       },
     },
     // Every test user is signed in.
@@ -369,6 +373,35 @@ describe("user device gateway in the holding process", () => {
     socket.reply(id, { done: true });
     await expect(result).resolves.toEqual([{ platform: "darwin" }]);
     expect(socket.sent.some((message) => message.type === "cancel")).toBe(false);
+  });
+
+  it("checks the selected agent and browser before delivering a paired computer request", async () => {
+    const { hub, devices, deviceRows } = setup();
+    const row = deviceRows.get(device.id)!;
+    row.agentAccess = { space: { mode: "browser", scope: { kind: "agent", botId: "bot-1" } } };
+    const socket = new FakeSocket();
+    await hub.attach(device, socket);
+    const signal = new AbortController().signal;
+    const browser = { method: "screenObserve", botId: "bot-1", app: "Safari" } as const;
+    for (const request of [
+      environment,
+      { ...browser, botId: "bot-2" },
+      { ...browser, app: "Notes" },
+    ]) {
+      await expect(
+        collect(devices.request(device.userId, request, signal, device.id, "space")),
+      ).rejects.toThrow("agent permissions");
+    }
+    expect(socket.sent).toEqual([]);
+    const allowed = collect(devices.request(device.userId, browser, signal, device.id, "space"));
+    const { id, request } = await socket.nextRequest();
+    expect(request).toEqual(browser);
+    socket.reply(id, { done: true });
+    await expect(allowed).resolves.toEqual([]);
+    row.agentAccess = { space: { mode: "sandbox" } };
+    await expect(
+      collect(devices.request(device.userId, browser, signal, device.id, "space")),
+    ).rejects.toThrow("agent permissions");
   });
 
   it("routes explicit ids without changing the default computer", async () => {

@@ -94,10 +94,11 @@ export function withHostComputerScreen(
       request: HostComputerRequest,
       signal: AbortSignal,
       deviceId?: string,
+      spaceId?: string,
     ): AsyncIterable<T> {
       if (deviceId !== HOST_COMPUTER_DEVICE_ID) {
         if (!devices) throw new UserDeviceOfflineError();
-        yield* devices.request<T>(userId, request, signal, deviceId);
+        yield* devices.request<T>(userId, request, signal, deviceId, spaceId);
         return;
       }
       if (request.method !== "screenObserve" && request.method !== "screenAct")

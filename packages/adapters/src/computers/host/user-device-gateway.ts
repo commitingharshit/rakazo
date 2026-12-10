@@ -2,7 +2,12 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type { UserDeviceSummary } from "@rakazo/contracts";
-import { PAIRED_DEVICE_KIND, USER_DEVICE_CONNECT_PATH } from "@rakazo/contracts";
+import {
+  allowsPairedBrowser,
+  PAIRED_DEVICE_KIND,
+  pairedComputerPolicyFor,
+  USER_DEVICE_CONNECT_PATH,
+} from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { runAsSystem } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
@@ -397,7 +402,14 @@ export class UserDevices implements UserDeviceGateway {
 
   async connected(userId: string, deviceId?: string): Promise<UserDevice | null> {
     const route = await this.route(userId, deviceId);
-    return route && { deviceId: route.deviceId, name: route.name, platform: route.platform };
+    return (
+      route && {
+        deviceId: route.deviceId,
+        name: route.name,
+        platform: route.platform,
+        ...(route.agentAccess ? { agentAccess: route.agentAccess } : {}),
+      }
+    );
   }
 
   /** Revokes the user's devices whose pairing sign-in ended while they were offline. */
@@ -459,12 +471,22 @@ export class UserDevices implements UserDeviceGateway {
     request: HostComputerRequest,
     signal: AbortSignal,
     deviceId?: string,
+    spaceId?: string,
   ): AsyncIterable<T> {
     const body = JSON.stringify(request);
     if (Buffer.byteLength(body) > HOST_COMPUTER_MAX_BYTES)
       throw new Error("Request to your computer is too large");
     const route = await this.route(userId, deviceId);
     if (!route) throw new UserDeviceOfflineError();
+    if (
+      spaceId &&
+      !allowsPairedBrowser(
+        pairedComputerPolicyFor(route.agentAccess, spaceId),
+        request.botId,
+        "app" in request ? request.app : undefined,
+      )
+    )
+      throw new Error("This computer’s agent permissions block that action.");
     const deadline = AbortSignal.any([
       signal,
       AbortSignal.timeout(hostComputerDeadlineMs(request)),
@@ -512,7 +534,7 @@ export class UserDevices implements UserDeviceGateway {
         },
         // Pairing order, not connection time, so a reconnect never moves bots to another computer.
         orderBy: [{ device: { createdAt: "asc" } }, { deviceId: "asc" }],
-        include: { device: { select: { name: true, platform: true } } },
+        include: { device: { select: { name: true, platform: true, agentAccess: true } } },
       });
     });
     if (!connection) return null;
@@ -522,6 +544,7 @@ export class UserDevices implements UserDeviceGateway {
       address: connection.address,
       name: connection.device.name,
       platform: connection.device.platform,
+      agentAccess: connection.device.agentAccess,
     };
   }
 }

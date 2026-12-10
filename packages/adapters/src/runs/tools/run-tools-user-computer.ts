@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { AgentToolExecutionResult, ProcessEvent } from "@rakazo/adapter-kit";
+import { allowsPairedBrowser, pairedComputerPolicyFor } from "@rakazo/contracts";
 import type { ApprovalMode } from "@rakazo/core";
 import { redactSecrets } from "@rakazo/core";
 import { sandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
@@ -195,8 +196,21 @@ export async function userComputerCallRefusal(
   if (target.error) return undefined;
   const connected = await connectedUserComputer(ctx, target.computerId);
   return connected && !("error" in connected)
-    ? userComputerMismatch(name, connected.device)
+    ? (userComputerPolicyRefusal(ctx, name, args, connected.device) ??
+        userComputerMismatch(name, connected.device))
     : undefined;
+}
+
+function userComputerPolicyRefusal(
+  ctx: RunContext,
+  name: string,
+  args: Record<string, unknown>,
+  device: UserDevice,
+) {
+  const policy = pairedComputerPolicyFor(device.agentAccess, ctx.run.spaceId);
+  const app = USER_COMPUTER_SCREEN_TOOLS.has(name) ? userComputerAppName(args.app) : undefined;
+  if (!allowsPairedBrowser(policy, ctx.bot.id, app))
+    return "This computer’s agent permissions block that action. Use your isolated computer.";
 }
 
 const LOOKUP_FAILED = "Could not reach the user's computer just now. Try again shortly.";
@@ -282,7 +296,9 @@ export async function userComputerShell(ctx: RunContext, call: ToolCall) {
       error: target.computerId ? TARGET_UNAVAILABLE : USER_COMPUTER_UNAVAILABLE,
     });
   if ("error" in connected) return call.finish(connected);
-  const mismatch = userComputerMismatch(call.name, connected.device);
+  const mismatch =
+    userComputerPolicyRefusal(ctx, call.name, call.args, connected.device) ??
+    userComputerMismatch(call.name, connected.device);
   if (mismatch) return call.finish({ error: mismatch });
   const { owner, devices } = connected;
   const { deviceId } = connected.device;
@@ -291,7 +307,13 @@ export async function userComputerShell(ctx: RunContext, call: ToolCall) {
   try {
     // The device only executes for a provisioned bot; provisioning is idempotent.
     await lastValue(
-      devices.request(owner, { method: "provision", botId: bot.id, runId }, signal, deviceId),
+      devices.request(
+        owner,
+        { method: "provision", botId: bot.id, runId },
+        signal,
+        deviceId,
+        ctx.run.spaceId,
+      ),
     );
     const environment = await lastValue(
       devices.request<HostComputerEnvironment>(
@@ -299,6 +321,7 @@ export async function userComputerShell(ctx: RunContext, call: ToolCall) {
         { method: "environment", botId: bot.id, runId },
         signal,
         deviceId,
+        ctx.run.spaceId,
       ),
     );
     const observed = await observeShellCommand(
@@ -316,6 +339,7 @@ export async function userComputerShell(ctx: RunContext, call: ToolCall) {
         },
         signal,
         deviceId,
+        ctx.run.spaceId,
       ),
       { secrets: ctx.secrets },
     );
@@ -374,7 +398,9 @@ async function userComputerScreen(ctx: RunContext, call: ToolCall, request: Scre
       error: target.computerId ? TARGET_UNAVAILABLE : USER_COMPUTER_UNAVAILABLE,
     });
   if ("error" in connected) return call.finish(connected);
-  const mismatch = userComputerMismatch(call.name, connected.device);
+  const mismatch =
+    userComputerPolicyRefusal(ctx, call.name, call.args, connected.device) ??
+    userComputerMismatch(call.name, connected.device);
   if (mismatch) return call.finish({ error: mismatch });
   const { owner, devices } = connected;
   const { deviceId } = connected.device;
@@ -386,6 +412,7 @@ async function userComputerScreen(ctx: RunContext, call: ToolCall, request: Scre
         { ...request, botId: ctx.bot.id, runId: ctx.runId },
         signal,
         deviceId,
+        ctx.run.spaceId,
       ),
     );
     if (request.method === "screenObserve")

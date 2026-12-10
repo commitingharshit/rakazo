@@ -30,13 +30,21 @@ export function ManagedComputersSettings({
   spaceId,
   title = <Trans>Managed computers</Trans>,
   showWhenUnavailable = false,
+  showDiscovered = false,
 }: {
   spaceId: string;
   title?: ReactNode;
   showWhenUnavailable?: boolean;
+  showDiscovered?: boolean;
 }) {
   const { t } = useLingui();
-  const query = useSpaceQueries().devices.managed.queryOptions();
+  const queries = useSpaceQueries();
+  const query = queries.devices.managed.queryOptions();
+  const add = useSave({
+    save: (deviceId: string, rpc) => rpc.devices.addDiscovered({ deviceId }),
+    stale: [query.queryKey],
+    failed: t`Could not add computer`,
+  });
   const { data, isError, isPending } = useQuery(query);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -45,13 +53,18 @@ export function ManagedComputersSettings({
     data?.devices.filter((entry) =>
       `${entry.name} ${entry.platform}`.toLocaleLowerCase().includes(filter),
     ) ?? [];
+  const discovered = showDiscovered ? (data?.discovered ?? []) : [];
+  const discoveredMatches = discovered.filter((entry) =>
+    `${entry.name} ${entry.platform}`.toLocaleLowerCase().includes(filter),
+  );
+  const total = (data?.devices.length ?? 0) + discovered.length;
   const device = data?.devices.find(({ id }) => id === selectedId);
   if (!showWhenUnavailable && (!data || (!data.providerConfigured && !data.devices.length)))
     return null;
 
   return (
     <SettingsGroup title={title}>
-      {(data?.devices.length ?? 0) > 1 ? (
+      {total > 1 ? (
         <SettingsRow
           label={
             <Input
@@ -63,18 +76,42 @@ export function ManagedComputersSettings({
           }
         />
       ) : null}
-      {matches.length ? (
-        matches.map((entry) => (
-          <SettingsListRow
-            key={entry.id}
-            label={entry.name}
-            onClick={() => setSelectedId(entry.id)}
-          >
-            <span className="text-body-sm text-muted-foreground">
-              <NetworkStatus network={entry.network} />
-            </span>
-          </SettingsListRow>
-        ))
+      {matches.length || discoveredMatches.length ? (
+        <>
+          {matches.map((entry) => (
+            <SettingsListRow
+              key={entry.id}
+              label={entry.name}
+              onClick={() => setSelectedId(entry.id)}
+            >
+              <span className="text-body-sm text-muted-foreground">
+                <NetworkStatus network={entry.network} />
+              </span>
+            </SettingsListRow>
+          ))}
+          {discoveredMatches.map((entry) => (
+            <SettingsRow
+              key={entry.id}
+              label={entry.name}
+              description={
+                <>
+                  <span className="me-3">{entry.platform}</span>
+                  <NetworkStatus network={entry.network} />
+                </>
+              }
+              control={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={add.pending}
+                  onClick={() => add.run(entry.id)}
+                >
+                  <Trans>Add computer</Trans>
+                </Button>
+              }
+            />
+          ))}
+        </>
       ) : (
         <SettingsRow
           label={
@@ -82,7 +119,7 @@ export function ManagedComputersSettings({
               <Trans>Loading computers</Trans>
             ) : isError ? (
               <Trans>Could not load managed computers</Trans>
-            ) : data?.devices.length ? (
+            ) : total ? (
               <Trans>No matching computers</Trans>
             ) : !data?.providerConfigured ? (
               <Trans>Tailscale VNC is unavailable on this server</Trans>

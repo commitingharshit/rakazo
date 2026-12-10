@@ -79,6 +79,7 @@ export interface AppEnv extends MessagingEnvironmentValues {
   desktopStackToken?: string;
   desktopPhonePairing?: boolean;
   tailscaleVncSocket?: string;
+  tailscaleVncInventoryOwner?: string;
   databaseUrl: string;
   realtimeDatabaseUrl: string;
   authSecret: string;
@@ -343,6 +344,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     desktopStackToken: optional(source.RAKAZO_DESKTOP_STACK_TOKEN),
     desktopPhonePairing: source.RAKAZO_DESKTOP_PHONE_PAIRING === "true",
     tailscaleVncSocket: optional(source.TAILSCALE_VNC_SOCKET),
+    tailscaleVncInventoryOwner: optional(source.TAILSCALE_VNC_INVENTORY_OWNER),
     authSecret,
     authUrl: absoluteHttpOrigin(source.BETTER_AUTH_URL, webOrigin, "BETTER_AUTH_URL"),
     webOrigin,

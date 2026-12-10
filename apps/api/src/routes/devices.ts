@@ -7,6 +7,10 @@ import {
 } from "@rakazo/adapters";
 import { agentComputer, setAgentComputer } from "../devices/agent-computer.js";
 import { managedDeviceRegistry } from "../devices/managed-devices.js";
+import {
+  listPairedComputerPolicies,
+  setPairedComputerPolicy,
+} from "../devices/paired-computer-policy.js";
 import type { RouterContext } from "./context.js";
 
 /** A paired phone proves itself with its credential, under the sign-in that paired it. */
@@ -20,6 +24,13 @@ export function devicesRoutes(ctx: RouterContext) {
     });
   return {
     devices: {
+      pairedComputerPolicies: authed.devices.pairedComputerPolicies.handler(({ context }) =>
+        listPairedComputerPolicies(deps.prisma, context.actor),
+      ),
+      setPairedComputerPolicy: authed.devices.setPairedComputerPolicy.handler(
+        ({ context, input }) =>
+          setPairedComputerPolicy(deps.prisma, context.actor, input.deviceId, input.policy),
+      ),
       agentComputer: authed.devices.agentComputer.handler(({ context }) =>
         agentComputer(deps.prisma, context.actor.userId),
       ),
@@ -27,6 +38,9 @@ export function devicesRoutes(ctx: RouterContext) {
         setAgentComputer(deps.prisma, context.actor.userId, input.deviceId),
       ),
       managed: authed.devices.managed.handler(({ context }) => registry.list(context.actor)),
+      addDiscovered: authed.devices.addDiscovered.handler(({ context, input }) =>
+        registry.addDiscovered(context.actor, input.deviceId),
+      ),
       checkManagedDesktop: authed.devices.checkManagedDesktop.handler(({ context, input }) =>
         registry.checkDesktop(context.actor, input.deviceId),
       ),

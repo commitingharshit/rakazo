@@ -16,6 +16,7 @@ import {
 } from "@rakazo/ui-web";
 import {
   BookOpen,
+  Bot,
   Building2,
   Calendar,
   Check,
@@ -27,6 +28,7 @@ import {
   Link2,
   LogOut,
   Mail,
+  Monitor,
   Plug,
   Plus,
   ScrollText,
@@ -54,6 +56,8 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   onIntegrations: () => void;
   onSkills: () => void;
+  onAgents?: () => void;
+  onComputers?: () => void;
   workspaceApps?: readonly WorkspaceAppDescriptor[];
   onWorkspaceApp?: (app: WorkspaceAppDescriptor) => void;
   links?: NavLink[];
@@ -97,6 +101,8 @@ export function SidebarFooter({
   onOpenChange,
   onIntegrations,
   onSkills,
+  onAgents,
+  onComputers,
   workspaceApps = [],
   onWorkspaceApp,
   links = [],
@@ -227,6 +233,28 @@ export function SidebarFooter({
               <Settings className="text-muted-foreground" strokeWidth={1.75} />
               <Trans>Settings</Trans>
             </Button>
+            {onAgents ? (
+              <Button
+                variant="ghost"
+                size="lg"
+                className="w-full justify-start gap-2.5 font-normal"
+                onClick={onAgents}
+              >
+                <Bot className="text-muted-foreground" strokeWidth={1.75} />
+                <Trans>Agents</Trans>
+              </Button>
+            ) : null}
+            {onComputers ? (
+              <Button
+                variant="ghost"
+                size="lg"
+                className="w-full justify-start gap-2.5 font-normal"
+                onClick={onComputers}
+              >
+                <Monitor className="text-muted-foreground" strokeWidth={1.75} />
+                <Trans>Computers</Trans>
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="lg"

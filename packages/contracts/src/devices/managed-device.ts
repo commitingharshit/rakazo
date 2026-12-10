@@ -44,6 +44,9 @@ const ManagedDeviceSummarySchema = z.object({
 export const ManagedDeviceInventorySchema = z.object({
   providerConfigured: z.boolean(),
   devices: z.array(ManagedDeviceSummarySchema),
+  discovered: z
+    .array(ManagedDeviceSummarySchema.pick({ id: true, name: true, platform: true, network: true }))
+    .default([]),
 });
 
 export const ManagedDeviceReadinessInput = z.object({ deviceId: ManagedDeviceId });

@@ -401,6 +401,7 @@ export function createRepos(
       return {
         ...mapped,
         threadStatus: threadRunStatus(bot.runs, mapped.threadId),
+        ownedByViewer: bot.userId === actor.userId,
         canChangeConversationMode: bot.userId === actor.userId || spaceOwner,
         ...(options.botId !== undefined && {
           ...botHistory(bot),

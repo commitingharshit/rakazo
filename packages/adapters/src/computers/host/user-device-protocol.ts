@@ -31,6 +31,7 @@ export interface UserDevice {
   platform: string;
   /** Only its screen is offered: commands there already run as the bot's own computer. */
   screenOnly?: boolean;
+  agentAccess?: unknown;
 }
 
 export type UserComputerSummary = UserDeviceSummary & Pick<UserDevice, "screenOnly">;
@@ -53,5 +54,6 @@ export interface UserDeviceGateway {
     request: HostComputerRequest,
     signal: AbortSignal,
     deviceId?: string,
+    spaceId?: string,
   ): AsyncIterable<T>;
 }

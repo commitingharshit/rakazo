@@ -90,6 +90,12 @@ const OnboardingPage = lazyComponent(() =>
 const NotFoundPage = lazyComponent(() =>
   import("./pages/NotFound").then((module) => module.NotFoundPage),
 );
+const AgentDirectoryPage = lazyComponent(() =>
+  import("./pages/space/AgentDirectory").then((module) => module.AgentDirectoryPage),
+);
+const ComputerDirectoryPage = lazyComponent(() =>
+  import("./pages/space/ComputerDirectory").then((module) => module.ComputerDirectoryPage),
+);
 const ArtifactsPage = lazyComponent(() =>
   import("./pages/space/Artifacts").then((module) => module.ArtifactsPage),
 );
@@ -549,6 +555,8 @@ function SessionApp() {
                 </Route>
                 <Route element={<CallLayout />}>
                   <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+                  <Route path="/app/agents" element={<AgentDirectoryPage />} />
+                  <Route path="/app/computers" element={<ComputerDirectoryPage />} />
                   <Route path="/app/artifacts" element={<ArtifactsPage />} />
                   <Route path="/app/artifacts/:artifactId" element={<ArtifactsPage />} />
                   <Route path="/app/x/:linkId" element={<NavLinkPage />} />
