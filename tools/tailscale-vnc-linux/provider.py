@@ -18,6 +18,7 @@ import threading
 import time
 
 from desktop import DESKTOP_PATH, DesktopRelay, VNC_PORT
+from rdp import RdpDisplay
 
 
 PEER_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
@@ -50,7 +51,7 @@ def stable_peers(peers):
 
 
 class Provider:
-    def __init__(self, backend, tailscale, probe_ids, desktop_ids=()):
+    def __init__(self, backend, tailscale, probe_ids, desktop_ids=(), rdp=None):
         self.backend = backend
         self.tailscale = tailscale
         self.probe_ids = probe_ids
@@ -59,7 +60,7 @@ class Provider:
         self.ready = {}
         self.snapshot_lock = threading.Lock()
         self.readiness_lock = threading.Lock()
-        self.desktop = DesktopRelay(desktop_ids, self.desktop_address)
+        self.desktop = DesktopRelay(desktop_ids, self.desktop_address, rdp)
 
     def desktop_address(self, peer_id):
         running, peers = self.snapshot()
@@ -227,7 +228,17 @@ def main():
     parser.add_argument("--backend-dir", required=True, type=Path)
     parser.add_argument("--probe-peer", action="append", default=[])
     parser.add_argument("--desktop-peer", action="append", default=[])
+    parser.add_argument("--rdp-peer", action="append", default=[], metavar="NODE=SHA256")
+    parser.add_argument("--rdp-xvnc", type=Path)
     options = parser.parse_args()
+    rdp_targets = {}
+    for target in options.rdp_peer:
+        node, _, fingerprint = target.partition("=")
+        if not PEER_ID.fullmatch(node) or not re.fullmatch(r"[a-fA-F0-9]{64}", fingerprint):
+            parser.error("--rdp-peer requires a node ID and SHA-256 certificate fingerprint")
+        rdp_targets[node] = fingerprint.lower()
+    if rdp_targets and (not options.rdp_xvnc or not os.access(options.rdp_xvnc, os.X_OK)):
+        parser.error("--rdp-peer requires an executable --rdp-xvnc")
     probe_ids = set(options.probe_peer)
     desktop_ids = set(options.desktop_peer)
     if any(not PEER_ID.fullmatch(peer_id) for peer_id in probe_ids | desktop_ids):
@@ -243,7 +254,8 @@ def main():
     sys.path.insert(0, str(options.backend_dir.resolve()))
     backend = importlib.import_module("backend")
     os.umask(0o077)
-    provider = Provider(backend, tailscale, probe_ids, desktop_ids)
+    rdp = RdpDisplay(options.rdp_xvnc, rdp_targets, options.socket.parent) if rdp_targets else None
+    provider = Provider(backend, tailscale, probe_ids, desktop_ids, rdp)
     with ProviderServer(str(options.socket), provider) as server:
         try:
             server.serve_forever()

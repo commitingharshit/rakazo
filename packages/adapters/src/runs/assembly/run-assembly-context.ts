@@ -1,4 +1,5 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
+import { pairedComputerPolicyFor } from "@rakazo/contracts";
 import {
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
@@ -333,6 +334,17 @@ export async function buildTurnPrompt(
   const { ctx } = parts;
   // A routine with its owner's computer runs the exact text they approved, skills already expanded,
   // and reads no app or skill names, which others can change after the owner approved it.
+  const preferredComputer =
+    userComputerConnected && userComputerOwnerId && deps.userDevices && !ownerComputerRoutine
+      ? await bestEffort(
+          "read the allowed browser preference",
+          deps.userDevices.connected(userComputerOwnerId),
+        )
+      : null;
+  const browserPolicy = pairedComputerPolicyFor(preferredComputer?.agentAccess, run.spaceId);
+  const preferPairedBrowser =
+    browserPolicy?.mode === "browser" &&
+    (browserPolicy.scope.kind === "all" || browserPolicy.scope.botId === ctx.bot.id);
   const pluginLine = ownerComputerRoutine
     ? undefined
     : connectedPluginsInstruction(connectedPlugins);
@@ -474,7 +486,7 @@ export async function buildTurnPrompt(
     // Per-turn for the same reason: a desktop connecting must not change the cacheable prefix.
     userComputerConnected === undefined
       ? undefined
-      : `<user_computer>\n${userComputerTurnInstruction(userComputerConnected)}\n</user_computer>`,
+      : `<user_computer>\n${userComputerTurnInstruction(userComputerConnected, preferPairedBrowser)}\n</user_computer>`,
     lateRoutineNote,
     sharedSpaceNote,
     parts.ctx.tools.routineItems

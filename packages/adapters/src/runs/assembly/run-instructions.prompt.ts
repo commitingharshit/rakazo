@@ -327,7 +327,13 @@ function userComputerInstruction(state: UserComputerState): string | undefined {
 }
 
 /** Sent with the turn, never in the system prompt, which must not change when a desktop connects. */
-export function userComputerTurnInstruction(connected: boolean): string {
+export function userComputerTurnInstruction(
+  connected: boolean,
+  preferPairedBrowser = false,
+): string {
+  if (connected && preferPairedBrowser)
+    return "For browser tasks, default to the approved browser on the preferred paired computer using user_computer_observe and user_computer_act. Use your isolated browser when the user asks for Docker or isolation. Respect all app approvals and tell the user if the requested browser is unavailable.";
+
   return connected
     ? "The user's computer is connected."
     : "The user's computer is offline. If the task needs it, ask them to open the Rakazo desktop app.";

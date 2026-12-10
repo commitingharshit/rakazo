@@ -1,5 +1,6 @@
 """Bounded RFB relay for an explicitly enabled provider device."""
 
+from contextlib import closing
 import re
 import selectors
 import socket
@@ -48,8 +49,9 @@ def forward(client, upstream, lifetime):
 
 
 class DesktopRelay:
-    def __init__(self, targets, resolve_address):
-        self.targets = frozenset(targets)
+    def __init__(self, targets, resolve_address, rdp=None):
+        self.targets = frozenset(targets) | (rdp.targets.keys() if rdp else set())
+        self.rdp = rdp
         self.resolve_address = resolve_address
         self.active = set()
         self.lock = threading.Lock()
@@ -76,25 +78,30 @@ class DesktopRelay:
             return handler.send_json(503, {"error": "Desktop unavailable"})
 
         try:
-            upstream = socket.create_connection((address, VNC_PORT), timeout=HANDSHAKE_SECONDS)
-        except OSError:
+            if self.rdp and peer_id in self.rdp.targets:
+                connection = self.rdp.connect(peer_id, address)
+            else:
+                connection = closing(socket.create_connection((address, VNC_PORT), timeout=HANDSHAKE_SECONDS))
+            with connection as upstream:
+                return self.relay(handler, upstream)
+        except (OSError, TimeoutError):
             return handler.send_json(503, {"error": "Desktop unavailable"})
-        with upstream:
-            try:
-                greeting = read_greeting(upstream)
-            except OSError:
-                greeting = None
-            if not greeting:
-                return handler.send_json(502, {"error": "Expected an RFB desktop"})
+    def relay(self, handler, upstream):
+        try:
+            greeting = read_greeting(upstream)
+        except OSError:
+            greeting = None
+        if not greeting:
+            return handler.send_json(502, {"error": "Expected an RFB desktop"})
 
-            handler.close_connection = True
-            handler.send_response(101)
-            handler.send_header("Connection", "Upgrade")
-            handler.send_header("Upgrade", "rfb")
-            handler.end_headers()
-            try:
-                handler.connection.sendall(greeting)
-                forward(handler.connection, upstream, MAX_SESSION_SECONDS)
-            except OSError:
-                # Either side can disconnect during wake, login, or takeover.
-                pass
+        handler.close_connection = True
+        handler.send_response(101)
+        handler.send_header("Connection", "Upgrade")
+        handler.send_header("Upgrade", "rfb")
+        handler.end_headers()
+        try:
+            handler.connection.sendall(greeting)
+            forward(handler.connection, upstream, MAX_SESSION_SECONDS)
+        except OSError:
+            # Either side can disconnect during wake, login, or takeover.
+            pass

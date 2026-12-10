@@ -63,3 +63,17 @@ This is an interactive transport. It does not implement a read-only RFB
 protocol between the client and server. The app must enforce owner and
 workspace authorization, expiry, and revocation before exposing it to a
 browser. The provider socket is not a browser endpoint.
+
+## RDP desktops in the browser viewer
+
+For a desktop that offers RDP, use `--rdp-peer NODE_ID=SHA256` with the
+trusted RDP server's SHA-256 certificate fingerprint in hexadecimal. Pass
+`--rdp-xvnc /path/to/Xtigervnc` and add the node to `--probe-peer` for
+diagnostics. The host also needs `xfreerdp3`, `xterm`, and `xauth`.
+
+The relay starts a private X display for each viewer. The RFB transport is
+a mode-0600 Unix socket, with no TCP listener. Viewers enter their existing
+RDP credentials in the displayed terminal. The relay does not store them.
+The RDP client pins the configured certificate and disables clipboard
+redirection. Closing the viewer terminates its RDP client and display.
+Enable desktop access for the device in Rakazo before starting a session.
