@@ -11,6 +11,7 @@ import {
 } from "../../components/settings/SettingsRows";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { ToolsGroup } from "../shell/bots/bot-settings-sections";
+import { HermesProfileSettings } from "../shell/bots/hermes-profile-settings";
 import { InstructionSettings } from "../shell/bots/instruction-settings";
 import { DirectoryPage } from "./DirectoryPage";
 
@@ -77,8 +78,7 @@ export function AgentDirectoryPage() {
                 <Trans>Open chat</Trans>
               </Button>
             </div>
-            <InstructionSettings key={selected.id} bot={selected} />
-            <AgentActions bot={selected} />
+            <AgentProfile bot={selected} />
           </section>
         ) : (
           <p className="text-body-sm text-muted-foreground">
@@ -87,6 +87,26 @@ export function AgentDirectoryPage() {
         )}
       </div>
     </DirectoryPage>
+  );
+}
+
+function AgentProfile({ bot }: { bot: ListedBot }) {
+  const { t } = useLingui();
+  const queries = useSpaceQueries();
+  const profile = useQuery(queries.bots.hermesProfile.queryOptions({ input: { botId: bot.id } }));
+  if (profile.isPending) return <Spinner aria-label={t`Loading agent settings`} />;
+  if (profile.isError)
+    return (
+      <Button variant="secondary" onClick={() => void profile.refetch()}>
+        <Trans>Retry loading agent settings</Trans>
+      </Button>
+    );
+  if (profile.data) return <HermesProfileSettings botId={bot.id} profile={profile.data} />;
+  return (
+    <>
+      <InstructionSettings bot={bot} />
+      <AgentActions bot={bot} />
+    </>
   );
 }
 

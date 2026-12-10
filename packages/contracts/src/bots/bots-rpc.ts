@@ -57,6 +57,7 @@ import {
   CreateBotFromTemplateOutput,
 } from "./bot-template.js";
 import { credentialProvidersContract } from "./external-credentials.js";
+import { HermesProfileEdit, HermesProfileSchema } from "./hermes-profile.js";
 import { LinkHermesInput } from "./linked-agent.js";
 import {
   CreateScratchpadItemInput,
@@ -74,6 +75,10 @@ export const botsRpc = {
     get: oc.input(botId).output(BotSchema),
     create: oc.input(CreateBotInput).output(BotSchema),
     linkedHermesOrigins: oc.output(z.array(z.string())),
+    hermesProfile: oc.input(botId).output(HermesProfileSchema.nullable()),
+    updateHermesProfile: oc
+      .input(botId.extend({ edit: HermesProfileEdit }))
+      .output(HermesProfileSchema),
     linkHermes: oc.input(LinkHermesInput).output(BotSchema),
     revokeHermesLink: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     importPreview: oc.input(AgentImportPreviewInput).output(AgentImportPlanSchema),
