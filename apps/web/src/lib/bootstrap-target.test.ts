@@ -75,3 +75,7 @@ describe("linked group in another Space", () => {
     expect(linkedGroupRoute(loaded("home"), "retro", "")).toBeUndefined();
   });
 });
+
+it.each(["agents", "computers"])("does not treat the %s directory as a bot chat", (directory) => {
+  expect(initialBootstrapTarget(`/app/${directory}`, false)?.botId).toBeUndefined();
+});
