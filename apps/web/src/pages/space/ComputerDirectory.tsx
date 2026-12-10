@@ -11,13 +11,13 @@ import {
   SettingsRow,
 } from "../../components/settings/SettingsRows";
 import { useQueryUserId, useSave, useSpaceQueries } from "../../lib/query/query";
-import { selectedSpaceId } from "../../lib/query/rpc";
 import { ManagedComputersSettings } from "../settings/ManagedComputersSettings";
 import { DirectoryPage } from "./DirectoryPage";
 
 export function ComputerDirectoryPage() {
   const queries = useSpaceQueries();
-  const spaceId = selectedSpaceId();
+  const { data: account } = useQuery(queries.me.queryOptions());
+  const spaceId = account?.spaceId;
   const devicesQuery = userDevicesQuery(useQueryUserId());
   const devices = useQuery(devicesQuery);
   const bots = useQuery(queries.bots.list.queryOptions());
