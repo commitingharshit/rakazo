@@ -262,3 +262,25 @@ stream to a synthetic desktop only after owner opt-in. It rejected
 missing credentials, an alternate Origin, a different Space, and a
 different device ID. Revocation closed the live stream and rejected
 subsequent attempts.
+
+### Computer inventory in chat and Settings
+
+The Computers button opens a panel beside each chat. Its agent desktop
+preview names the execution environment. Docker-based agents have an
+isolated desktop on the Rakazo server. Physical Tailscale VNC computers
+appear in a searchable list with independent network and VNC status.
+
+Settings → Computers identifies the connected server and the current app
+client. Desktop clients can open the existing Change server flow there.
+Tailscale VNC controls manual sessions. Agent access lists clients that
+have paired via the native app and lets the account choose the preferred
+paired computer. An explicitly chosen client is not replaced by a
+different paired client when it goes offline. The automatic choice keeps
+its existing behavior. Preference changes affect future device selection.
+Requests already bound to a device keep using that device.
+
+The deployed Linux client uses the signed upstream AppImage extracted
+into a user-local directory. Extraction allows the client to run without
+the system's legacy FUSE library. The user's app-menu launcher reads the
+desktop client's saved server configuration, including changes made via
+the native server picker.
