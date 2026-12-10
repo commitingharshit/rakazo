@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { BotAvatarSet, Space } from "@rakazo/contracts";
-import { BOT_NAME_MAX_LENGTH } from "@rakazo/contracts";
+import { BOT_INSTRUCTIONS_MAX_LENGTH, BOT_NAME_MAX_LENGTH } from "@rakazo/contracts";
 import {
   chooseSpaceId,
   newBotLook,
@@ -20,6 +20,7 @@ import {
   FieldLabel,
   Input,
   OptionSelect,
+  Textarea,
 } from "@rakazo/ui-web";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSave } from "../../../lib/query/query";
@@ -30,6 +31,7 @@ import { BotLookPicker } from "./avatar-studio-popover";
 
 export interface CreateBotDialogInput {
   name: string;
+  instructions?: string;
   hermes?: { origin: string; key: string; requestId: string };
   color: string;
   /** Reserve the logo preview's persistent seed through creation and retries. */
@@ -61,6 +63,8 @@ export function CreateBotDialog({
   const spaceSelectId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const soulId = useId();
   const [linking, setLinking] = useState(false);
   const [gateway, setGateway] = useState("");
   const [gatewayKey, setGatewayKey] = useState("");
@@ -86,6 +90,7 @@ export function CreateBotDialog({
     if (!trimmed || submitting || botsLocked || !linkValid) return;
     save.run({
       name: trimmed,
+      ...(!linking && instructions.trim() ? { instructions } : {}),
       ...(linking ? { hermes: { origin, key: gatewayKey, requestId } } : {}),
       ...newBotLookInput(avatarSet, look),
       ...(spaceId && spaceId !== currentSpaceId ? { spaceId } : {}),
@@ -174,6 +179,21 @@ export function CreateBotDialog({
                 />
               </Field>
             </>
+          ) : null}
+          {!linking ? (
+            <Field>
+              <FieldLabel htmlFor={soulId}>
+                <Trans>SOUL.md</Trans>
+              </FieldLabel>
+              <Textarea
+                id={soulId}
+                rows={4}
+                placeholder={t`Paste this agent’s instructions`}
+                value={instructions}
+                maxLength={BOT_INSTRUCTIONS_MAX_LENGTH}
+                onChange={(event) => setInstructions(event.target.value)}
+              />
+            </Field>
           ) : null}
           {error ? (
             <p
