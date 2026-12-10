@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { USER_DEVICE_CONNECT_PATH } from "@rakazo/contracts";
+import { MANAGED_DESKTOP_SOCKET_PATH } from "@rakazo/contracts/managed-device";
 import type { ProxyOptions, UserConfig } from "vite";
 import { createServer, loadConfigFromFile, preview } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -21,12 +22,12 @@ afterEach(async () => {
   }
 });
 
-function upgrade(port: number, host: string) {
+function upgrade(port: number, host: string, socketPath = USER_DEVICE_CONNECT_PATH) {
   return new Promise<number | undefined>((resolve, reject) => {
     const request = http.request({
       host: "127.0.0.1",
       port,
-      path: USER_DEVICE_CONNECT_PATH,
+      path: socketPath,
       headers: {
         Host: host,
         Connection: "Upgrade",
@@ -84,14 +85,14 @@ describe("vite.config", () => {
     },
   );
 
-  it("loads and forwards only the device socket's upgrades", async () => {
+  it("forwards upgrades only on the device and managed desktop paths", async () => {
     const loaded = await loadConfigFromFile({ command: "serve", mode: "production" }, configFile);
     const config = loaded?.config as UserConfig;
     for (const proxy of [config.server?.proxy, config.preview?.proxy]) {
       const upgrades = Object.entries(proxy ?? {})
         .filter(([, options]) => (options as ProxyOptions).ws)
         .map(([context]) => context);
-      expect(upgrades).toEqual([DEVICE_SOCKET]);
+      expect(upgrades).toEqual([DEVICE_SOCKET, `^${MANAGED_DESKTOP_SOCKET_PATH}(?:\\?|$)`]);
       expect(proxy).toHaveProperty("/api");
     }
   });
@@ -118,6 +119,8 @@ describe("vite.config", () => {
     await expect(upgrade(port, "a.team.example.test:443")).resolves.toBe(101);
     await expect(upgrade(port, "preview.example.test")).resolves.toBe(101);
     await expect(upgrade(port, "evil.example")).resolves.toBe(404);
+    await expect(upgrade(port, "app.example.test", MANAGED_DESKTOP_SOCKET_PATH)).resolves.toBe(101);
+    await expect(upgrade(port, "evil.example", MANAGED_DESKTOP_SOCKET_PATH)).resolves.toBe(404);
   });
 
   it("lets the device socket through for the hosts the dev server serves", async () => {
