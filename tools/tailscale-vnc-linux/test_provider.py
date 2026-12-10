@@ -48,11 +48,11 @@ class ProviderTests(unittest.TestCase):
         return patch("provider.subprocess.run", side_effect=lambda *args, **kwargs:
                      SimpleNamespace(stdout=json.dumps(self.status)))
 
-    def test_discovery_uses_stable_ids_and_omits_addresses(self):
+    def test_discovery_uses_stable_ids_and_tailnet_addresses(self):
         with self.mock_status():
             discovery = self.provider.discovery()
         self.assertEqual([d["providerDeviceId"] for d in discovery["devices"]], ["allowed", "unlisted", "primary"])
-        self.assertNotIn("100.100.101.102", json.dumps(discovery))
+        self.assertEqual(discovery["devices"][0]["address"], "100.100.101.102")
         self.assertNotIn(self.status["AuthURL"], json.dumps(discovery))
 
     def test_readiness_checks_only_an_allowed_id_with_current_tailnet_address(self):

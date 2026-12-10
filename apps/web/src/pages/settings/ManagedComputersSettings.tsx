@@ -152,6 +152,29 @@ function ManagedComputerDetails({
 }) {
   const { t } = useLingui();
   const queries = useSpaceQueries();
+  const [rdp, setRdp] = useState<{ ready: boolean | null }>();
+  const [network, setNetwork] = useState<Device["network"]>();
+  const checkNetwork = useSave({
+    save: (_, rpc) => rpc.devices.managed(),
+    onSaved: (result) =>
+      setNetwork(result.devices.find((entry) => entry.id === device.id)?.network ?? "unknown"),
+    failed: t`Could not check Tailscale`,
+  });
+  const checkRdp = useSave({
+    save: (_, rpc) => rpc.devices.checkManagedRdp({ deviceId: device.id }),
+    onSaved: setRdp,
+    failed: t`Could not check RDP`,
+  });
+  const address = device.address?.includes(":") ? `[${device.address}]` : device.address;
+  const rdpFile = address
+    ? `data:application/x-rdp;charset=utf-8,${encodeURIComponent(
+        `full address:s:${address}:3389
+prompt for credentials:i:1
+redirectclipboard:i:0
+redirectdrives:i:0
+`,
+      )}`
+    : undefined;
   const [readiness, setReadiness] = useState<DesktopState | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [confirmDesktop, setConfirmDesktop] = useState(false);
@@ -224,6 +247,62 @@ function ManagedComputerDetails({
             </span>
           </DialogDescription>
         </DialogHeader>
+        <SettingsGroup title={<Trans>Connections</Trans>}>
+          <SettingsRow
+            label={<Trans>Tailscale</Trans>}
+            description={
+              <>
+                <NetworkStatus network={network ?? device.network} />
+                {device.dnsName ? <div className="break-all">{device.dnsName}</div> : null}
+                {device.address ? <div>{device.address}</div> : null}
+              </>
+            }
+            control={
+              <Button
+                variant="secondary"
+                disabled={checkNetwork.pending}
+                onClick={() => checkNetwork.run()}
+              >
+                <Trans>Check Tailscale</Trans>
+              </Button>
+            }
+          />
+          {device.address && device.canCheckDesktop ? (
+            <SettingsRow
+              label={<Trans>Remote Desktop (RDP)</Trans>}
+              description={
+                rdp ? (
+                  rdp.ready ? (
+                    <Trans>RDP responded on port 3389.</Trans>
+                  ) : rdp.ready === false ? (
+                    <Trans>No RDP response on port 3389.</Trans>
+                  ) : (
+                    <Trans>RDP check unavailable.</Trans>
+                  )
+                ) : undefined
+              }
+              control={
+                <Button
+                  variant="secondary"
+                  disabled={checkRdp.pending}
+                  onClick={() => checkRdp.run()}
+                >
+                  <Trans>Check RDP</Trans>
+                </Button>
+              }
+            >
+              {rdp?.ready && rdpFile ? (
+                <Button
+                  variant="secondary"
+                  render={<a download="remote-desktop.rdp" href={rdpFile} />}
+                  nativeButton={false}
+                >
+                  <Trans>Download RDP connection</Trans>
+                </Button>
+              ) : null}
+            </SettingsRow>
+          ) : null}
+        </SettingsGroup>
         {device.desktopSupported || device.desktopEnabled ? (
           <SettingsGroup>
             <SettingsSwitchRow
@@ -258,7 +337,7 @@ function ManagedComputerDetails({
               check.run(device.id);
             }}
           >
-            {check.pending ? <Trans>Checking desktop</Trans> : <Trans>Check desktop</Trans>}
+            {check.pending ? <Trans>Checking desktop</Trans> : <Trans>Check VNC</Trans>}
           </Button>
           {device.desktopEnabled && device.desktopSupported ? (
             <Button onClick={() => setShowDesktop(true)}>

@@ -5,6 +5,7 @@ import {
   ManagedDeviceDiscoverySchema,
   ManagedDeviceId,
 } from "@rakazo/contracts";
+import { z } from "zod";
 
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 
@@ -44,6 +45,10 @@ export function tailscaleVncDiscovery(socketPath: string): ManagedDeviceDiscover
   return {
     async discoverDevices() {
       return ManagedDeviceDiscoverySchema.parse(await get("/v1/discovery"));
+    },
+    async checkRdp(deviceId) {
+      const outcome = await get(`/v1/rdp/${ManagedDeviceId.parse(deviceId)}`);
+      return outcome === null ? null : z.object({ ready: z.boolean() }).parse(outcome);
     },
     async checkDesktop(deviceId) {
       const id = ManagedDeviceId.parse(deviceId);

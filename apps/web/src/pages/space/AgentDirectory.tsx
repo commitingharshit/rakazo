@@ -1,10 +1,16 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { ListedBot } from "@rakazo/contracts";
 import { Button, Input, SectionHeading, Spinner } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { SettingsGroup, SettingsListRow } from "../../components/settings/SettingsRows";
-import { useSpaceQueries } from "../../lib/query/query";
+import {
+  SettingsGroup,
+  SettingsListRow,
+  SettingsRow,
+} from "../../components/settings/SettingsRows";
+import { useSave, useSpaceQueries } from "../../lib/query/query";
+import { ToolsGroup } from "../shell/bots/bot-settings-sections";
 import { InstructionSettings } from "../shell/bots/instruction-settings";
 import { DirectoryPage } from "./DirectoryPage";
 
@@ -19,7 +25,7 @@ export function AgentDirectoryPage() {
     bots.data?.filter((bot) =>
       `${bot.name}\n${bot.instructions}`.toLocaleLowerCase().includes(filter),
     ) ?? [];
-  const selected = bots.data?.find((bot) => bot.id === selectedId);
+  const selected = matches.find((bot) => bot.id === selectedId) ?? matches[0];
   return (
     <DirectoryPage title={<Trans>Agents</Trans>}>
       <div className="grid items-start gap-6 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
@@ -38,7 +44,7 @@ export function AgentDirectoryPage() {
                   key={bot.id}
                   label={bot.name}
                   onClick={() => setSelectedId(bot.id)}
-                  className={selectedId === bot.id ? "bg-accent" : undefined}
+                  className={selected?.id === bot.id ? "bg-accent" : undefined}
                 />
               ))}
             </SettingsGroup>
@@ -72,13 +78,116 @@ export function AgentDirectoryPage() {
               </Button>
             </div>
             <InstructionSettings key={selected.id} bot={selected} />
+            <AgentActions bot={selected} />
           </section>
         ) : (
           <p className="text-body-sm text-muted-foreground">
-            <Trans>Select an agent to open its SOUL.md.</Trans>
+            <Trans>No agent selected.</Trans>
           </p>
         )}
       </div>
     </DirectoryPage>
+  );
+}
+
+function AgentActions({ bot }: { bot: ListedBot }) {
+  const id = useId();
+  const { t } = useLingui();
+  const queries = useSpaceQueries();
+  const input = { botId: bot.id };
+  const skills = useQuery(queries.skills.list.queryOptions({ input }));
+  const servers = useQuery(queries.mcp.servers.list.queryOptions());
+  const assignments = useQuery(queries.mcp.assignments.list.queryOptions({ input }));
+  const update = useSave({
+    save: (disabledBuiltinTools: string[], rpc) =>
+      rpc.bots.update({
+        ...input,
+        disabledBuiltinTools,
+        expectedDisabledBuiltinTools: bot.disabledBuiltinTools,
+      }),
+    stale: [queries.bots.list.queryKey()],
+    failed: t`Could not save agent tools`,
+  });
+  const chat = `/app/${bot.id}`;
+  return (
+    <div className="space-y-4">
+      <SettingsGroup
+        title={<Trans>App permissions</Trans>}
+        action={
+          <Button variant="secondary" size="sm" render={<Link to={`${chat}?mcp`} />}>
+            <Trans>Manage connections</Trans>
+          </Button>
+        }
+      >
+        {servers.data?.length && assignments.data ? (
+          servers.data.map((server) => (
+            <SettingsRow
+              key={server.id}
+              label={server.name}
+              description={
+                server.allBots || assignments.data.some((entry) => entry.serverId === server.id) ? (
+                  <Trans>Allowed</Trans>
+                ) : (
+                  <Trans>No access</Trans>
+                )
+              }
+              control={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  render={<Link to={`${chat}?mcp=${encodeURIComponent(server.id)}`} />}
+                >
+                  <Trans>Manage</Trans>
+                </Button>
+              }
+            />
+          ))
+        ) : (
+          <SettingsRow
+            label={
+              servers.isPending || assignments.isPending ? (
+                <Trans>Loading connections</Trans>
+              ) : servers.isError || assignments.isError ? (
+                <Trans>Could not load app permissions</Trans>
+              ) : (
+                <Trans>No MCP connections in this space</Trans>
+              )
+            }
+          />
+        )}
+      </SettingsGroup>
+      <SettingsGroup
+        title={<Trans>Skills</Trans>}
+        action={
+          <Button variant="secondary" size="sm" render={<Link to={`${chat}?skills`} />}>
+            <Trans>Open skills</Trans>
+          </Button>
+        }
+      >
+        {skills.data?.length ? (
+          skills.data.map((skill) => <SettingsRow key={skill.id} label={skill.name} />)
+        ) : (
+          <SettingsRow
+            label={
+              skills.isPending ? (
+                <Trans>Loading skills</Trans>
+              ) : skills.isError ? (
+                <Trans>Could not load skills</Trans>
+              ) : (
+                <Trans>No recorded skills</Trans>
+              )
+            }
+          />
+        )}
+      </SettingsGroup>
+      <fieldset disabled={update.pending}>
+        <ToolsGroup
+          ids={id}
+          disabledBuiltinTools={bot.disabledBuiltinTools}
+          onDisable={(name) => update.run([...bot.disabledBuiltinTools, name])}
+          onEnable={(name) => update.run(bot.disabledBuiltinTools.filter((tool) => tool !== name))}
+        />
+      </fieldset>
+    </div>
   );
 }

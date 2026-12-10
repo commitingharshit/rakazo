@@ -2,7 +2,16 @@ import * as z from "zod";
 
 export const ManagedDeviceId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 
+const tailnetFields = {
+  address: z.union([z.ipv4(), z.ipv6()]).optional(),
+  dnsName: z
+    .string()
+    .regex(/^[a-zA-Z0-9.-]+$/)
+    .nullish(),
+};
+
 const DiscoveredDeviceSchema = z.object({
+  ...tailnetFields,
   providerDeviceId: ManagedDeviceId,
   name: z.string().min(1),
   platform: z.string().min(1),
@@ -25,6 +34,7 @@ export const ManagedDesktopReadinessSchema = z.object({
 
 export interface ManagedDeviceDiscoveryProvider {
   discoverDevices(): Promise<z.infer<typeof ManagedDeviceDiscoverySchema>>;
+  checkRdp(deviceId: string): Promise<{ ready: boolean } | null>;
   checkDesktop(deviceId: string): Promise<z.infer<typeof ManagedDesktopReadinessSchema> | null>;
 }
 
@@ -32,6 +42,7 @@ export const TAILSCALE_VNC = "tailscale-vnc";
 export const MANAGED_DESKTOP_SOCKET_PATH = "/api/managed-desktop/connect";
 
 const ManagedDeviceSummarySchema = z.object({
+  ...tailnetFields,
   id: ManagedDeviceId,
   name: z.string(),
   platform: z.string(),
@@ -45,7 +56,16 @@ export const ManagedDeviceInventorySchema = z.object({
   providerConfigured: z.boolean(),
   devices: z.array(ManagedDeviceSummarySchema),
   discovered: z
-    .array(ManagedDeviceSummarySchema.pick({ id: true, name: true, platform: true, network: true }))
+    .array(
+      ManagedDeviceSummarySchema.pick({
+        id: true,
+        name: true,
+        platform: true,
+        network: true,
+        address: true,
+        dnsName: true,
+      }),
+    )
     .default([]),
 });
 

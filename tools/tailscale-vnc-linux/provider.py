@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import socketserver
 import subprocess
 import sys
@@ -26,6 +27,7 @@ TAILNET_IP_RANGES = (
 )
 DISCOVERY_PATH = "/v1/discovery"
 PEER_PATH = "/v1/readiness/"
+RDP_PATH = "/v1/rdp/"
 CACHE_SECONDS = 5
 
 
@@ -87,6 +89,12 @@ class Provider:
             for computer in snapshot.computers
             if is_tailnet_address(computer.host)
         }
+        self.dns_names = {
+            peer["ID"]: name.rstrip(".")
+            for peer in peers_and_self.values()
+            if isinstance(peer, dict) and "ID" in peer
+            and isinstance(name := peer.get("DNSName"), str)
+        }
         self.cached = (snapshot.state == "Running", peers)
         self.since = time.monotonic()
         return self.cached
@@ -101,6 +109,8 @@ class Provider:
                     "providerDeviceId": peer_id,
                     "name": peer.name,
                     "platform": peer.os,
+                    "address": peer.host,
+                    "dnsName": self.dns_names.get(peer_id),
                     "online": peer.online,
                     "lastSeen": peer.last_seen or None,
                     "canCheckDesktop": peer_id in self.probe_ids,
@@ -109,6 +119,25 @@ class Provider:
                 for peer_id, peer in peers.items()
             ] if running else [],
         }
+
+    def rdp(self, peer_id):
+        if peer_id not in self.probe_ids:
+            return None
+        address = self.desktop_address(peer_id)
+        if not address:
+            return {"ready": False}
+        try:
+            with socket.create_connection((address, 3389), timeout=2) as conn:
+                conn.sendall(bytes.fromhex("030000130ee000000000000100080003000000"))
+                with conn.makefile("rb") as stream:
+                    header = stream.read(4)
+                    size = int.from_bytes(header[2:4], "big")
+                    if header[:2] != b"\x03\x00" or not 11 <= size <= 256:
+                        return {"ready": False}
+                    reply = stream.read(size - 4)
+                    return {"ready": len(reply) == size - 4 and reply[1] == 0xD0}
+        except OSError:
+            return {"ready": False}
 
     def readiness(self, peer_id):
         if peer_id not in self.probe_ids:
@@ -163,6 +192,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 peer_id = self.path.removeprefix(DESKTOP_PATH)
                 if PEER_ID.fullmatch(peer_id):
                     return self.server.provider.desktop.handle(self, peer_id)
+            if self.path.startswith(RDP_PATH):
+                peer_id = self.path.removeprefix(RDP_PATH)
+                if PEER_ID.fullmatch(peer_id):
+                    outcome = self.server.provider.rdp(peer_id)
+                    if outcome is not None:
+                        return self.send_json(200, outcome)
             if self.path.startswith(PEER_PATH):
                 peer_id = self.path.removeprefix(PEER_PATH)
                 if PEER_ID.fullmatch(peer_id):

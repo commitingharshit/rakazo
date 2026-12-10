@@ -30,6 +30,9 @@ export const devicesRpc = {
       .input(z.object({ deviceId: Id.nullable() }))
       .output(z.object({ deviceId: Id.nullable() })),
     addDiscovered: oc.input(ManagedDeviceReadinessInput).output(z.object({ ok: z.literal(true) })),
+    checkManagedRdp: oc
+      .input(ManagedDeviceReadinessInput)
+      .output(z.object({ ready: z.boolean().nullable() })),
     checkManagedDesktop: oc
       .input(ManagedDeviceReadinessInput)
       .output(ManagedDesktopReadinessSchema),

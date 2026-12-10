@@ -56,6 +56,8 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
                 id: peer.providerDeviceId,
                 name: peer.name,
                 platform: peer.platform,
+                address: peer.address,
+                dnsName: peer.dnsName,
                 network: networkStatus(peer.online),
               })) ?? [])
           : [],
@@ -63,6 +65,7 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
           const peer = peers.get(providerDeviceId);
           return {
             ...device,
+            ...(canDiscover(actor) ? { address: peer?.address, dnsName: peer?.dnsName } : {}),
             network: networkStatus(peer?.online),
             canCheckDesktop: peer?.canCheckDesktop === true,
             desktopSupported: peer?.desktopEnabled === true,
@@ -79,6 +82,12 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
       if (!peer) throw new ORPCError("NOT_FOUND");
       await registerManagedDevice(prisma, actor, peer);
       return { ok: true as const };
+    },
+    async checkRdp(actor: Actor, id: string) {
+      const device = await getDevice(actor, id);
+      if (!device || !canDiscover(actor)) throw new ORPCError("NOT_FOUND");
+      const result = await provider?.checkRdp(device.providerDeviceId).catch(providerUnavailable);
+      return { ready: result?.ready ?? null };
     },
     async checkDesktop(actor: Actor, id: string) {
       const device = await getDevice(actor, id);
