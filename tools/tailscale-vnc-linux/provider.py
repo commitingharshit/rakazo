@@ -13,7 +13,10 @@ import shutil
 import socketserver
 import subprocess
 import sys
+import threading
 import time
+
+from desktop import DESKTOP_PATH, DesktopRelay, VNC_PORT
 
 
 PEER_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
@@ -21,7 +24,6 @@ TAILNET_IP_RANGES = (
     ipaddress.ip_network("100.64.0.0/10"),
     ipaddress.ip_network("fd7a:115c:a1e0::/48"),
 )
-VNC_PORT = 5900
 DISCOVERY_PATH = "/v1/discovery"
 PEER_PATH = "/v1/readiness/"
 CACHE_SECONDS = 5
@@ -46,15 +48,27 @@ def stable_peers(peers):
 
 
 class Provider:
-    def __init__(self, backend, tailscale, probe_ids):
+    def __init__(self, backend, tailscale, probe_ids, desktop_ids=()):
         self.backend = backend
         self.tailscale = tailscale
         self.probe_ids = probe_ids
         self.cached = None
         self.since = 0
         self.ready = {}
+        self.snapshot_lock = threading.Lock()
+        self.readiness_lock = threading.Lock()
+        self.desktop = DesktopRelay(desktop_ids, self.desktop_address)
+
+    def desktop_address(self, peer_id):
+        running, peers = self.snapshot()
+        peer = peers.get(peer_id) if running else None
+        return peer.host if peer else None
 
     def snapshot(self):
+        with self.snapshot_lock:
+            return self.refresh_snapshot()
+
+    def refresh_snapshot(self):
         now = time.monotonic()
         if self.cached is not None and now - self.since < CACHE_SECONDS:
             return self.cached
@@ -86,6 +100,7 @@ class Provider:
                     "online": peer.online,
                     "lastSeen": peer.last_seen or None,
                     "canCheckDesktop": peer_id in self.probe_ids,
+                    "desktopEnabled": peer_id in self.desktop.targets,
                 }
                 for peer_id, peer in peers.items()
             ] if running else [],
@@ -94,6 +109,10 @@ class Provider:
     def readiness(self, peer_id):
         if peer_id not in self.probe_ids:
             return None
+        with self.readiness_lock:
+            return self.refresh_readiness(peer_id)
+
+    def refresh_readiness(self, peer_id):
         running, peers = self.snapshot()
         peer = peers.get(peer_id) if running else None
         if peer is None:
@@ -114,7 +133,8 @@ class Provider:
         return outcome
 
 
-class ProviderServer(socketserver.UnixStreamServer):
+class ProviderServer(socketserver.ThreadingUnixStreamServer):
+    daemon_threads = True
     def __init__(self, path, provider):
         self.provider = provider
         super().__init__(path, Handler)
@@ -129,10 +149,16 @@ class ProviderServer(socketserver.UnixStreamServer):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def do_GET(self):
         try:
             if self.path == DISCOVERY_PATH:
                 return self.send_json(200, self.server.provider.discovery())
+            if self.path.startswith(DESKTOP_PATH):
+                peer_id = self.path.removeprefix(DESKTOP_PATH)
+                if PEER_ID.fullmatch(peer_id):
+                    return self.server.provider.desktop.handle(self, peer_id)
             if self.path.startswith(PEER_PATH):
                 peer_id = self.path.removeprefix(PEER_PATH)
                 if PEER_ID.fullmatch(peer_id):
@@ -161,9 +187,14 @@ def main():
     parser.add_argument("--socket", required=True, type=Path)
     parser.add_argument("--backend-dir", required=True, type=Path)
     parser.add_argument("--probe-peer", action="append", default=[])
+    parser.add_argument("--desktop-peer", action="append", default=[])
     options = parser.parse_args()
-    if any(not PEER_ID.fullmatch(peer_id) for peer_id in options.probe_peer):
-        parser.error("--probe-peer requires a Tailscale stable node ID")
+    probe_ids = set(options.probe_peer)
+    desktop_ids = set(options.desktop_peer)
+    if any(not PEER_ID.fullmatch(peer_id) for peer_id in probe_ids | desktop_ids):
+        parser.error("Peer options require a Tailscale stable node ID")
+    if not desktop_ids.issubset(probe_ids):
+        parser.error("--desktop-peer requires the same node ID in --probe-peer")
     tailscale = shutil.which("tailscale")
     if not tailscale:
         parser.error("Tailscale is not installed")
@@ -173,7 +204,7 @@ def main():
     sys.path.insert(0, str(options.backend_dir.resolve()))
     backend = importlib.import_module("backend")
     os.umask(0o077)
-    provider = Provider(backend, tailscale, set(options.probe_peer))
+    provider = Provider(backend, tailscale, probe_ids, desktop_ids)
     with ProviderServer(str(options.socket), provider) as server:
         try:
             server.serve_forever()

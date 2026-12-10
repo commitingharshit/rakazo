@@ -9,6 +9,7 @@ const DiscoveredDeviceSchema = z.object({
   online: z.boolean().nullable(),
   lastSeen: z.string().nullable(),
   canCheckDesktop: z.boolean(),
+  desktopEnabled: z.boolean().default(false),
 });
 
 export const ManagedDeviceDiscoverySchema = z.object({

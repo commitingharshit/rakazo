@@ -200,3 +200,19 @@ membership checks, and cascade on membership removal. The browser fixture
 verified the list, readiness result, removal, and cancellation in both
 themes. A registered computer can report readiness. Screen streaming,
 input control, and agent execution require separate session permissions.
+
+### Private physical desktop stream
+
+The Linux provider can now open a private RFB stream for a peer the
+operator has explicitly enabled for desktop transport. Readiness-only
+peers remain denied. The provider resolves the current Tailscale address
+from the stable node ID, validates the actual connection's RFB greeting,
+and holds one stream per peer with a finite lifetime. The remote VNC
+server still owns its own login. Automated tests exercised bidirectional
+bytes, invalid greetings, excluded peers, concurrent open, expiry, and
+reopening after expiry.
+
+This transports keyboard and pointer input as well as pixels. Before
+linking it to the app, add browser upgrade authorization and revocation
+using the managed device registry. Agent control and view-only grants
+need individual enforcement.

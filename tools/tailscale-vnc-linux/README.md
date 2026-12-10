@@ -41,3 +41,23 @@ set `TAILSCALE_VNC_SOCKET` to its path inside the container and run:
 node dist/cli/admin.js device tailscale-status --json
 node dist/cli/admin.js device tailscale-status NODE_ID
 ```
+
+## Private desktop transport
+
+Add `--desktop-peer NODE_ID` separately for a peer that the device owner
+has approved for interactive viewing and control. The same node also
+needs `--probe-peer NODE_ID`. Keeping a node as a readiness target alone
+does not enable a stream.
+
+A trusted consumer can request `GET /v1/desktop/NODE_ID` with
+`Connection: Upgrade` and `Upgrade: rfb` through the private Unix socket.
+A valid `101` response carries raw RFB bytes on the socket. This preserves
+the remote VNC server's own authentication handshake. The service accepts
+one active stream per target and closes it after at most 30 minutes.
+The Node adapter preserves the initial RFB greeting even when it arrives
+with the upgrade response.
+
+This is an interactive transport. It does not implement a read-only RFB
+protocol between the client and server. The app must enforce owner and
+workspace authorization, expiry, and revocation before exposing it to a
+browser. The provider socket is not a browser endpoint.
