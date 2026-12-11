@@ -221,6 +221,16 @@ export const integrationsRpc = {
       all: oc.output(z.array(BotMcpServerSchema)),
       approve: oc.input(McpCardDecisionInput).output(BotMcpServerSchema),
       dismiss: oc.input(McpCardDecisionInput).output(z.object({ ok: z.literal(true) })),
+      limitTools: oc
+        .input(
+          z.object({
+            assignmentId: Id,
+            updatedAt: z.iso.datetime(),
+            allowAllTools: z.boolean(),
+            allowedTools: z.array(z.string().trim().min(1).max(200)).max(500),
+          }),
+        )
+        .output(BotMcpServerSchema),
       replace: oc
         .input(
           z.object({

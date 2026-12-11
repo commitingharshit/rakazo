@@ -13,6 +13,7 @@ import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { ToolsGroup } from "../shell/bots/bot-settings-sections";
 import { HermesProfileSettings } from "../shell/bots/hermes-profile-settings";
 import { InstructionSettings } from "../shell/bots/instruction-settings";
+import { AgentMcpTools } from "./agent-mcp-tools";
 import { DirectoryPage } from "./DirectoryPage";
 import { McpImportPreview } from "./mcp-import-preview";
 
@@ -142,28 +143,42 @@ function AgentActions({ bot }: { bot: ListedBot }) {
       >
         <McpImportPreview />
         {servers.data?.length && assignments.data ? (
-          servers.data.map((server) => (
-            <SettingsRow
-              key={server.id}
-              label={server.name}
-              description={
-                server.allBots || assignments.data.some((entry) => entry.serverId === server.id) ? (
-                  <Trans>Allowed</Trans>
-                ) : (
-                  <Trans>No access</Trans>
-                )
-              }
-              control={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  render={<Link to={`${chat}?mcp=${encodeURIComponent(server.id)}`} />}
-                >
-                  <Trans>Manage</Trans>
-                </Button>
-              }
-            />
-          ))
+          servers.data.map((server) => {
+            const assignment = assignments.data.find((entry) => entry.serverId === server.id);
+            return (
+              <SettingsRow
+                key={server.id}
+                label={server.name}
+                description={
+                  assignment && !assignment.allowAllTools ? (
+                    <Trans>Selected tools only</Trans>
+                  ) : server.allBots || assignment ? (
+                    <Trans>Allowed</Trans>
+                  ) : (
+                    <Trans>No access</Trans>
+                  )
+                }
+                control={
+                  <>
+                    {assignment ? (
+                      <AgentMcpTools
+                        assignment={assignment}
+                        botName={bot.name}
+                        serverName={server.name}
+                      />
+                    ) : null}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      render={<Link to={`${chat}?mcp=${encodeURIComponent(server.id)}`} />}
+                    >
+                      <Trans>Manage</Trans>
+                    </Button>
+                  </>
+                }
+              />
+            );
+          })
         ) : (
           <SettingsRow
             label={

@@ -41,6 +41,7 @@ import {
   resolveMcpApprovalCards,
   revertConnectedMcpApprovals,
 } from "../integrations/mcp-approval.js";
+import { limitMcpAssignmentTools } from "../integrations/mcp-assignment-tools.js";
 import {
   getMcpDefaultClients,
   removeMcpDefaultClient,
@@ -819,9 +820,7 @@ export function mcpRoutes(ctx: RouterContext) {
           approveMcpAssignment(context.actor, input),
         ),
         dismiss: authed.mcp.assignments.dismiss.handler(async ({ context, input }) => {
-          // Not now resolves the card only. Assignments are never touched
-          // here: a stale card must not delete a live connection, and server
-          // removal belongs to the MCP settings surface.
+          // Dismissing a card leaves the connection and assignments intact.
           await resolveMcpApprovalCards(onboardingDeps, context.actor, {
             botId: input.botId,
             serverId: input.serverId,
@@ -831,6 +830,9 @@ export function mcpRoutes(ctx: RouterContext) {
           });
           return { ok: true as const };
         }),
+        limitTools: authed.mcp.assignments.limitTools.handler(({ context, input }) =>
+          limitMcpAssignmentTools(deps.prisma, context.actor, input),
+        ),
         replace: authed.mcp.assignments.replace.handler(async ({ context, input }) => {
           const { rows, seqs } = await deps.prisma.$transaction(async (tx) => {
             const bot = await tx.bot.findFirst({
