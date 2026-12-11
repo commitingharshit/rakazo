@@ -17,21 +17,19 @@ function rows(source: string) {
         const endpoint =
           "url" in server && typeof server.url === "string" ? URL.parse(server.url) : null;
         const config =
-          endpoint &&
-          !endpoint.search &&
-          !endpoint.username &&
-          !endpoint.password &&
-          McpServerConfigInput.safeParse({
-            slug: name
-              .toLowerCase()
-              .replace(/[^a-z0-9_-]+/g, "-")
-              .replace(/^[^a-z0-9]+/, "")
-              .slice(0, 64),
-            name,
-            transport: "type" in server && server.type === "sse" ? "sse" : "streamable_http",
-            endpoint: endpoint.href,
-            enabled: false,
-          });
+          endpoint && !endpoint.search && !endpoint.username && !endpoint.password
+            ? McpServerConfigInput.safeParse({
+                slug: name
+                  .toLowerCase()
+                  .replace(/[^a-z0-9_-]+/g, "-")
+                  .replace(/^[^a-z0-9]+/, "")
+                  .slice(0, 64),
+                name,
+                transport: "type" in server && server.type === "sse" ? "sse" : "streamable_http",
+                endpoint: endpoint.href,
+                enabled: false,
+              })
+            : undefined;
         return { name, config: config?.success ? config.data : null };
       });
   } catch {
