@@ -14,6 +14,50 @@ from hermes_cli.config import atomic_config_write, load_config_readonly, require
 from hermes_cli.tools_config import _get_effective_configurable_toolsets, _get_platform_tools
 
 
+def mcp_policy(settings):
+    servers = settings.get("mcp_servers") or {}
+    for name, server in servers.items():
+        tools = server.get("tools") or {}
+        yield {
+            "name": name,
+            "enabled": server.get("enabled") is not False,
+            "include": parse_config_string_list(tools["include"]) if tools.get("include") is not None else None,
+            "exclude": parse_config_string_list(tools.get("exclude") or []),
+        }
+
+
+def edit_mcp_policy(config, edit):
+    servers = config.get("mcp_servers") or {}
+    server = servers[edit["name"]]
+    if not isinstance(edit["enabled"], bool):
+        raise ValueError("Invalid MCP state")
+    mode, patterns = edit["mode"], edit["patterns"]
+    if mode not in {"all", "include", "exclude"} or not isinstance(patterns, list):
+        raise ValueError("Invalid MCP filter")
+    if len(patterns) > 200 or (mode == "all" and patterns) or any(
+        not isinstance(value, str) or not value or len(value) > 256
+        or value != value.strip() or any(ord(char) < 32 for char in value)
+        for value in patterns
+    ):
+        raise ValueError("Invalid MCP tool patterns")
+    current = next(mcp_policy({"mcp_servers": {edit["name"]: server}}))
+    if current["enabled"] == edit["enabled"] and (
+        (mode == "all" and current["include"] is None and not current["exclude"])
+        or (mode == "include" and current["include"] == patterns)
+        or (mode == "exclude" and current["include"] is None and current["exclude"] == patterns)
+    ):
+        return False
+    server["enabled"] = edit["enabled"]
+    tools = server.get("tools") or {}
+    tools.pop("include", None)
+    tools.pop("exclude", None)
+    if mode != "all":
+        tools[mode] = patterns
+    if tools or "tools" in server:
+        server["tools"] = tools
+    return True
+
+
 def snapshot(home):
     soul, config = home / "SOUL.md", home / "config.yaml"
     if soul.is_symlink() or config.is_symlink():
@@ -27,6 +71,7 @@ def snapshot(home):
     return {
         "revision": hashlib.sha256(hashlib.sha256(soul_bytes).digest() + raw).hexdigest(),
         "soul": soul_bytes.decode(),
+        "mcpServers": list(mcp_policy(resolved)),
         "toolsets": [
             dict(id=name, label=label, blocked=name in blocked, rakazo=name in api, telegram=name in telegram)
             for name, label, _ in _get_effective_configurable_toolsets()
@@ -60,6 +105,11 @@ def apply(home, edit):
             blocked.discard(edit["id"])
         agent["disabled_toolsets"] = sorted(blocked)
         atomic_config_write(path, config)
+    elif edit["kind"] == "mcp":
+        path = home / "config.yaml"
+        config = require_readable_config_before_write(path)
+        if edit_mcp_policy(config, edit):
+            atomic_config_write(path, config)
     else:
         raise ValueError("Invalid operation")
 

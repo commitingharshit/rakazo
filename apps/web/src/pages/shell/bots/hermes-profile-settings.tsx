@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { SettingsGroup, SettingsSwitchRow } from "../../../components/settings/SettingsRows";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
+import { HermesMcpSettings } from "./hermes-mcp-settings";
 
 export function HermesProfileSettings({
   botId,
@@ -84,6 +85,13 @@ export function HermesProfileSettings({
           />
         ))}
       </SettingsGroup>
+      <HermesMcpSettings
+        servers={profile.mcpServers}
+        revision={profile.revision}
+        pending={save.pending}
+        disabled={draft !== undefined}
+        onSave={(edit) => save.run(edit)}
+      />
       {save.error ? (
         <Button variant="secondary" onClick={() => void queryClient.invalidateQueries(options)}>
           <Trans>Reload Hermes settings</Trans>
