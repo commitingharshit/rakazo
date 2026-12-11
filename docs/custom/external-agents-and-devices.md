@@ -284,3 +284,59 @@ into a user-local directory. Extraction allows the client to run without
 the system's legacy FUSE library. The user's app-menu launcher reads the
 desktop client's saved server configuration, including changes made via
 the native server picker.
+
+### Goals and computer permissions
+
+The composer keeps the model picker and adds shortcuts to goals, computers,
+and permissions. A saved objective belongs to one agent. Work on goal
+starts one chat turn. Pause prevents another turn from being started through
+that control. The Computers page uses the paired HP provider to read the
+root filesystem's capacity after confirmation.
+
+For longer-running goals, store the target computer, environment, model,
+stop condition, and budget with the goal. Check current permissions before
+each new step. Pause at the next action boundary if the user pauses the
+goal, or if the goal needs a grant the agent lacks. Record progress and
+pending approvals so the user can resume the same goal after an app or
+worker restart.
+
+For work outside Docker, ask which enrolled computer and directory the
+operator wants to use. The operating system account, agent policy, and
+session grant together determine which actions the host provider can
+perform. Show the chosen device, directory and action in the approval
+request. Bind the grant to that scope and recheck it on use. For cleanup,
+inventory candidates first, show the precise deletion scope and separately
+request approval before executing it. Test expiry, revocation, path
+traversal and symlink changes between inventory and execution.
+
+### MCP discovery and native settings
+
+The current import previews remote MCP definitions from JSON and saves the
+selected entries disabled. An owner can assign a reviewed connection to a
+specific agent and choose the tools it can use.
+
+When an operator links Claude Code, Codex CLI, Hermes, OpenClaw or NanoClaw,
+start read-only discovery on the computer that runs the selected harness.
+Show progress and distinguish a missing installation, unreadable config,
+and an installation with zero MCP connections. Ask which profile or project
+to use when multiple scopes exist. Use a version-aware adapter for each
+harness and report whether it supports discovery, tool policy, and editing.
+Additional harnesses can implement these same capabilities.
+
+Preview server names, transports, config scope, and explicit tool policies.
+Keep credentials in their source secret store. Keep stdio servers on their
+original host and require approval of the exact executable and arguments
+before enabling one. Discovery alone never launches it. Preserve each
+connection's source and scope so Rakazo can tell where a proposed change
+would apply.
+
+For an operator who opts into managing a linked harness, present the native
+config diff and detect concurrent edits before writing it. Use the harness
+API when available. Otherwise validate a narrowly scoped edit, preserve
+unrelated settings, and atomically replace the config on its own host.
+Apply the smallest reload the harness supports and re-read the effective
+policy. Where the harness cannot express a per-tool restriction, show that
+limit and require server-level policy or a separate profile. Verify an
+allowed tool and a denied tool through both Rakazo and the native entry
+point. For Hermes, that includes Telegram when it shares the edited
+profile.
