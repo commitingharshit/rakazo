@@ -90,6 +90,7 @@ import { restoreBotAndRoutines, resumeRoutinesAfterRestore } from "../routines/r
 import { changedBotSettings } from "../telemetry/bot-setting-analytics.js";
 import { purgeClearedThreadMemory } from "../threads/thread-memory.js";
 import { loadMessagePage } from "../threads/thread-message-pages.js";
+import { botGoalRoutes } from "./bot-goal.js";
 import type { RouterContext } from "./context.js";
 import { hermesBotRoutes } from "./hermes-bot.js";
 import { computerContext, modelSetup, THREAD_MESSAGE_PAGE_SIZE } from "./shared.js";
@@ -249,7 +250,6 @@ async function importVaultLogins(
   }
   return { added, skipped, notSaved };
 }
-
 async function vaultItemDto(
   deps: RouterDeps,
   scope: ReturnType<typeof vaultScope>,
@@ -344,12 +344,12 @@ export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bo
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   if (run) await wakeRun(deps.jobs, run.id);
 }
-
 export function botsRoutes(ctx: RouterContext) {
   const { deps, repos, botModelValidation, removeBot, agentImportServices, groupRepos, authed } =
     ctx;
   return {
     bots: {
+      ...botGoalRoutes(ctx),
       list: authed.bots.list.handler(async ({ context }) => repos.listBots(context.actor)),
       listArchived: authed.bots.listArchived.handler(async ({ context }) =>
         repos.listBots(context.actor, { archived: true }),

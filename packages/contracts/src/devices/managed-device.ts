@@ -32,8 +32,15 @@ export const ManagedDesktopReadinessSchema = z.object({
   state: z.enum(["ready", "refused", "timeout", "not-vnc", "unavailable"]),
 });
 
+export const ManagedHostStorageSchema = z.object({
+  total: z.number().int().nonnegative(),
+  available: z.number().int().nonnegative(),
+  used: z.number().int().nonnegative(),
+});
+
 export interface ManagedDeviceDiscoveryProvider {
   discoverDevices(): Promise<z.infer<typeof ManagedDeviceDiscoverySchema>>;
+  hostStorage(deviceId: string): Promise<z.infer<typeof ManagedHostStorageSchema> | null>;
   checkRdp(deviceId: string): Promise<{ ready: boolean } | null>;
   checkDesktop(deviceId: string): Promise<z.infer<typeof ManagedDesktopReadinessSchema> | null>;
 }

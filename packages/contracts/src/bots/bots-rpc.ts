@@ -68,8 +68,17 @@ import {
 
 const memoryConnectionVersion = z.string().regex(/^[a-f0-9]{64}$/);
 
+const BotGoal = z.object({
+  objective: z.string().trim().min(1).max(3000),
+  paused: z.boolean(),
+});
+
 export const botsRpc = {
   bots: {
+    goal: oc.input(botId).output(BotGoal.nullable()),
+    saveGoal: oc
+      .input(botId.extend({ goal: BotGoal.nullable(), expected: BotGoal.nullable() }))
+      .output(BotGoal.nullable()),
     list: oc.output(z.array(ListedBotSchema)),
     listArchived: oc.output(z.array(ListedBotSchema)),
     get: oc.input(botId).output(BotSchema),

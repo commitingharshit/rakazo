@@ -13,6 +13,7 @@ import { forwardComposerOffers } from "../../../lib/composer/composer-draft";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
+import { ChatGoal } from "./chat-goal";
 import { Composer } from "./composer";
 import { ComposerModelPicker } from "./composer-model-picker";
 import type { useComposerActions } from "./use-composer-actions";
@@ -97,6 +98,16 @@ export function ChatComposerArea({
         <div className="pointer-events-auto bg-background px-6 pb-2 text-center text-body-sm text-destructive">
           <Trans>Teaching in progress. Stop teaching before sending a new message.</Trans>
         </div>
+      ) : null}
+      {active?.ownedByViewer && !inGroup ? (
+        <ChatGoal
+          key={active.id}
+          botId={active.id}
+          running={running || recordingSkill || composer.sending}
+          onComputers={() => setPanel("computers")}
+          onPermissions={() => openSettings("computer")}
+          threadId={shownBotThreadId(active.id, activeSnapshot, active.threadId)}
+        />
       ) : null}
       <Composer
         key={draftKey}

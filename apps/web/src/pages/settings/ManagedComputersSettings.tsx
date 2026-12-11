@@ -175,6 +175,16 @@ redirectdrives:i:0
 `,
       )}`
     : undefined;
+  const [storage, setStorage] = useState<RpcOutput<"devices/managedHostStorage">>();
+  const [confirmStorage, setConfirmStorage] = useState(false);
+  const inspectStorage = useSave({
+    save: (_, rpc) => rpc.devices.managedHostStorage({ deviceId: device.id }),
+    onSaved: (result) => {
+      setStorage(result);
+      setConfirmStorage(false);
+    },
+    failed: t`Could not read host storage`,
+  });
   const [readiness, setReadiness] = useState<DesktopState | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [confirmDesktop, setConfirmDesktop] = useState(false);
@@ -220,6 +230,21 @@ redirectdrives:i:0
         onCancel={() => setConfirmDesktop(false)}
         busy={access.pending}
         onConfirm={() => access.run(true)}
+      />
+    );
+  }
+  if (confirmStorage) {
+    return (
+      <ConfirmDialog
+        title={<Trans>Read storage on {device.name}?</Trans>}
+        description={
+          <Trans>Read capacity and free space on this computer’s root filesystem.</Trans>
+        }
+        confirmLabel={<Trans>Read storage</Trans>}
+        variant="default"
+        busy={inspectStorage.pending}
+        onCancel={() => setConfirmStorage(false)}
+        onConfirm={() => inspectStorage.run()}
       />
     );
   }
@@ -313,6 +338,25 @@ redirectdrives:i:0
                 if (enabled) setConfirmDesktop(true);
                 else access.run(false);
               }}
+            />
+          </SettingsGroup>
+        ) : null}
+        {device.address ? (
+          <SettingsGroup title={<Trans>Host storage</Trans>}>
+            <SettingsRow
+              label={<Trans>Root filesystem</Trans>}
+              description={
+                storage ? (
+                  t`${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(storage.available / 1e9)} GB available`
+                ) : storage === null ? (
+                  <Trans>Storage reporting is unavailable for this computer.</Trans>
+                ) : undefined
+              }
+              control={
+                <Button variant="secondary" onClick={() => setConfirmStorage(true)}>
+                  <Trans>Inspect storage</Trans>
+                </Button>
+              }
             />
           </SettingsGroup>
         ) : null}

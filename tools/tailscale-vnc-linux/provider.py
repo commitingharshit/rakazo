@@ -28,6 +28,7 @@ TAILNET_IP_RANGES = (
 )
 DISCOVERY_PATH = "/v1/discovery"
 PEER_PATH = "/v1/readiness/"
+STORAGE_PATH = "/v1/host-storage/"
 RDP_PATH = "/v1/rdp/"
 CACHE_SECONDS = 5
 
@@ -83,6 +84,7 @@ class Provider:
         # host of Rakazo's separate sandboxes.
         peers_and_self = dict(data.get("Peer") or {})
         peers_and_self["self"] = data.get("Self")
+        self.local_id = (data.get("Self") or {}).get("ID")
         data["Peer"] = stable_peers(peers_and_self)
         snapshot = self.backend.parse_status(data)
         peers = {
@@ -119,6 +121,17 @@ class Provider:
                 }
                 for peer_id, peer in peers.items()
             ] if running else [],
+        }
+
+    def storage(self, peer_id):
+        running, peers = self.snapshot()
+        if not running or peer_id != self.local_id or peer_id not in peers:
+            return None
+        stat = os.statvfs("/")
+        return {
+            "total": stat.f_blocks * stat.f_frsize,
+            "available": stat.f_bavail * stat.f_frsize,
+            "used": (stat.f_blocks - stat.f_bfree) * stat.f_frsize,
         }
 
     def rdp(self, peer_id):
@@ -193,6 +206,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 peer_id = self.path.removeprefix(DESKTOP_PATH)
                 if PEER_ID.fullmatch(peer_id):
                     return self.server.provider.desktop.handle(self, peer_id)
+            if self.path.startswith(STORAGE_PATH):
+                peer_id = self.path.removeprefix(STORAGE_PATH)
+                if PEER_ID.fullmatch(peer_id):
+                    outcome = self.server.provider.storage(peer_id)
+                    if outcome is not None:
+                        return self.send_json(200, outcome)
             if self.path.startswith(RDP_PATH):
                 peer_id = self.path.removeprefix(RDP_PATH)
                 if PEER_ID.fullmatch(peer_id):

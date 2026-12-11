@@ -4,6 +4,7 @@ import {
   ManagedDesktopReadinessSchema,
   ManagedDeviceDiscoverySchema,
   ManagedDeviceId,
+  ManagedHostStorageSchema,
 } from "@rakazo/contracts";
 import { z } from "zod";
 
@@ -45,6 +46,10 @@ export function tailscaleVncDiscovery(socketPath: string): ManagedDeviceDiscover
   return {
     async discoverDevices() {
       return ManagedDeviceDiscoverySchema.parse(await get("/v1/discovery"));
+    },
+    async hostStorage(deviceId) {
+      const data = await get(`/v1/host-storage/${ManagedDeviceId.parse(deviceId)}`);
+      return data === null ? null : ManagedHostStorageSchema.parse(data);
     },
     async checkRdp(deviceId) {
       const outcome = await get(`/v1/rdp/${ManagedDeviceId.parse(deviceId)}`);

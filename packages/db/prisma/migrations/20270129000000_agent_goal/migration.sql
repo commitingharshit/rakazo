@@ -1,0 +1,1 @@
+ALTER TABLE "bots" ADD COLUMN "goalObjective" TEXT, ADD COLUMN "goalPaused" BOOLEAN NOT NULL DEFAULT false;

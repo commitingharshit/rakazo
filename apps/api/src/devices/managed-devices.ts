@@ -83,6 +83,13 @@ export function managedDeviceRegistry({ prisma, env }: Pick<RouterDeps, "prisma"
       await registerManagedDevice(prisma, actor, peer);
       return { ok: true as const };
     },
+    async hostStorage(actor: Actor, id: string) {
+      const device = await getDevice(actor, id);
+      if (!device || !canDiscover(actor)) throw new ORPCError("NOT_FOUND");
+      return (
+        (await provider?.hostStorage(device.providerDeviceId).catch(providerUnavailable)) ?? null
+      );
+    },
     async checkRdp(actor: Actor, id: string) {
       const device = await getDevice(actor, id);
       if (!device || !canDiscover(actor)) throw new ORPCError("NOT_FOUND");

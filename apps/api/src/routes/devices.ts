@@ -41,6 +41,9 @@ export function devicesRoutes(ctx: RouterContext) {
       addDiscovered: authed.devices.addDiscovered.handler(({ context, input }) =>
         registry.addDiscovered(context.actor, input.deviceId),
       ),
+      managedHostStorage: authed.devices.managedHostStorage.handler(({ context, input }) =>
+        registry.hostStorage(context.actor, input.deviceId),
+      ),
       checkManagedRdp: authed.devices.checkManagedRdp.handler(({ context, input }) =>
         registry.checkRdp(context.actor, input.deviceId),
       ),

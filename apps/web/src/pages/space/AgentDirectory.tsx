@@ -14,6 +14,7 @@ import { ToolsGroup } from "../shell/bots/bot-settings-sections";
 import { HermesProfileSettings } from "../shell/bots/hermes-profile-settings";
 import { InstructionSettings } from "../shell/bots/instruction-settings";
 import { DirectoryPage } from "./DirectoryPage";
+import { McpImportPreview } from "./mcp-import-preview";
 
 export function AgentDirectoryPage() {
   const { t } = useLingui();
@@ -139,6 +140,7 @@ function AgentActions({ bot }: { bot: ListedBot }) {
           </Button>
         }
       >
+        <McpImportPreview />
         {servers.data?.length && assignments.data ? (
           servers.data.map((server) => (
             <SettingsRow
